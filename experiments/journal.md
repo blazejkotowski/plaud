@@ -1,0 +1,44 @@
+# PLAUD reconstruction research journal
+
+Goal (2026-10-23 night): better perceptual reconstruction on percussion, harbour, drone_sampled; one universal
+training recipe. Synthesis stays a sum of noise bands (NoiseBandNet family); modifications allowed.
+Judge: `experiments/metrics/aligned.py`, env20 + tail_cut + floor (82% of the user's rating pairs,
+`experiments/metrics/ratings/`). attack, tail_long: diagnostics only (anti-correlated with ratings).
+A loss trained on a measure flatters that measure (env runs vs env20).
+
+Baseline: factory percussion_nosilence e160. Percussion bench means (8 passages, dB, lower is better):
+env20 5.61, tail_cut 1.45, floor 0.70, ltas 4.05. Rated 45/100.
+
+## Before the night (2026-10-22)
+
+| idea | test | result | verdict |
+|---|---|---|---|
+| style embeddings per 16 s passage (oracle) / k-means clusters | full runs | no gain over baseline; k12 dropped | dead |
+| 4 latents (lat4) | full run | tiny gain, rated 42 vs 45 | not worth the extra lane |
+| DynamicRangeLoss (range + floor statistics) | full runs | metric loved it, ears: cut drum tails (rated ~22) | dead: not time-aligned |
+| KL beta | logs | effective weight 1e-7, irrelevant | dead |
+| EnvelopeLoss 0.1 (time-aligned band envelopes, 20/100 ms) + MRSTFT | full run `env` | e100: env20 4.04, tail_cut 1.63, floor 0.39; rated 47 (best, narrowly) | keep; attacks still the top complaint |
+| ideal-control fit (`experiments/transients/oracle_fit.py`) | fixed vs random noise | fixed noise ~perfect; random noise gets 2/3 of the way to the model's error | mush = narrow bands' random envelopes |
+| int8 noise bands | measured | white quantisation floor = hiss on dark material | fix: noise_bits 16 (ear-confirmed) |
+| stepped band amplitudes | measured | zipper hiss 1-3 kHz | fix: ramp (linear) |
+| 250/500 flattened band-limited bands (syn250) | ideal fit: sounds good (user); trained run | trained e100 rated 12: mushy, hiss, raised floor | synth fine, decoder can't drive it with MRSTFT only -> retry with EnvelopeLoss |
+| decoder temporal stride 4 | ideal fit | no cost once noise is random | keep |
+| loudness feature | read code | librosa rms 2048/512: attacks spread over ~43 ms, frames ~20 ms early | a control can't be sharper than this -> onset feature |
+
+## Night (2026-10-23)
+
+### 01:30 transient synth (transenv)
+Idea: a second, small noise-band synth (24 wide flattened bands, int16, ramps) whose amplitudes the decoder shapes
+and an onset feature gates at full control rate (after the decoder's stride). Onset feature (`OnsetExtractor`):
+dB of a 256-sample window every 128 samples, rise over the previous 4 frames minus 3 dB, /24 dB, held with a 30 ms
+decay. On percussion it fires on 68% of librosa's onsets (+-5 ms), active in 21% of frames.
+Smoke test: trains, finite losses. Run: slot A after env (~02:00).
+
+### 01:40 training render memory
+The ramp doubled the training render, which stored [batch, bands, samples] tensors (OOM next to another run).
+Rewritten as a per-frame bmm: same output (2e-7), 5x less memory, 3x faster. All new runs use it.
+
+### Queue
+- slot A: env (ends ~02:00) -> transenv
+- slot B: syn250 (ends ~02:00) -> clean1000env (1000 bands, int16 + ramp, EnvelopeLoss)
+- ~06:00: the winner on harbour and drone_sampled (universality)
