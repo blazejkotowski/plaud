@@ -35,23 +35,30 @@ def main():
   ap.add_argument("--n", type=int, default=8)
   ap.add_argument("--noise-bits", type=int, default=0, help="re-bake the synth's noise bands at 16 bits (same noise)")
   ap.add_argument("--interp", default="", help="'linear': ramp the band amplitudes between control frames")
+  ap.add_argument("--flatten", action="store_true", help="re-bake the bands flattened (8 alternating passes, clean "
+                  "stopband), each rescaled to the old band's RMS, so the trained amplitudes still apply")
   args = ap.parse_args()
 
   cfg = OmegaConf.load(args.config)
   fs, rf = int(cfg.audio.fs), int(cfg.model.resampling_factor)
   cs = build_control_space(cfg.model.control_space)
   model = DDSP.load_from_checkpoint(args.ckpt, control_space=cs, map_location="cuda", weights_only=False).cuda().eval()
-  if args.noise_bits or args.interp:
+  if args.noise_bits or args.interp or args.flatten:
     from ddsp.filterbank import FilterBank
     from ddsp.synths.synths import NoiseBandSynth
     for syn in model.synths:
       nbs = getattr(syn, "_noiseband_synth", None)
       if nbs is None:
         continue
-      if args.noise_bits:
+      if args.noise_bits or args.flatten:
         old = nbs._filterbank
-        new = FilterBank(n_filters=old._n_filters + 2, fs=old._fs, device="cuda", noise_bits=args.noise_bits)
-        nbs._filterbank.noisebands, nbs._filterbank.noisebands_scale = new.noisebands.cuda(), new.noisebands_scale.cuda()
+        kw = dict(flatten_noise=True, flatten_iters=8, clean_stopband=True) if args.flatten else {}
+        new = FilterBank(n_filters=old._n_filters + 2, fs=old._fs, device="cuda", noise_bits=args.noise_bits or 8, **kw)
+        scale = new.noisebands_scale.cuda()
+        if args.flatten:
+          rms = lambda fb: (fb.noisebands.float().cuda() * fb.noisebands_scale.cuda()[:, None]).pow(2).mean(1).sqrt()
+          scale = scale * rms(old) / rms(new).clamp_min(1e-12)
+        nbs._filterbank.noisebands, nbs._filterbank.noisebands_scale = new.noisebands.cuda(), scale
       if args.interp == "linear":
         def fwd(amplitudes, *a, _nbs=nbs, **k):
           rf = int(_nbs._resampling_factor); T = amplitudes.shape[-1] * rf
