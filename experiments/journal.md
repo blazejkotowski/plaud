@@ -88,5 +88,5 @@ env plateaus from e100 (env20 4.03-4.04, tail_cut 1.61, floor 0.39-0.52): a reci
 syn250 e160: env20 5.66, tail_cut 2.12, floor 1.12 (rated worst at e100) -> 250 flattened bands with MRSTFT alone:
 dead; syn500env tests the wide-band synth with EnvelopeLoss.
 
-### Runs now (5 in parallel)
-percussion: transenv, clean1000env (its control), syn500env; harbour, drone_sampled: flat1000env.
+### Runs now (6 in parallel)
+percussion: transenv, clean1000env (its control), syn500env, flat1000env; harbour, drone_sampled: flat1000env.
