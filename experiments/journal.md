@@ -54,3 +54,6 @@ Rewritten as a per-frame bmm: same output (2e-7), 5x less memory, 3x faster. All
 
 ### Queue (~/night.sh, from ~02:00, five in parallel)
 transenv, clean1000env, syn500env (percussion); clean1000env (harbour, drone_sampled). PLANC after all.
+- Export: encode() computes only rms / spectral_centroid live and compensates the loudness lead by delaying the
+  latents (enc_delay). A model with the onset feature exports only with --no_control_stats (encode() then gives zero
+  features); if transenv wins, encode() needs a streaming onset (causal window + the same delay trick).
