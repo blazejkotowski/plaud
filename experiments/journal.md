@@ -42,3 +42,15 @@ Rewritten as a per-frame bmm: same output (2e-7), 5x less memory, 3x faster. All
 - slot A: env (ends ~02:00) -> transenv
 - slot B: syn250 (ends ~02:00) -> clean1000env (1000 bands, int16 + ramp, EnvelopeLoss)
 - ~06:00: the winner on harbour and drone_sampled (universality)
+
+### 01:35 checks while waiting
+- Loudness feature timing: librosa rms frames (2048 window, 512 hop, center=False) interpolated as if centred put
+  each frame ~768 samples (16 ms) early, spread over 43 ms. The onset feature peaks on time (+0 ms, 30 ms decay).
+  A centred, shorter loudness would change every model's features and the plugin's analysis: recipe-level, later.
+- Ideal-control fit with the transient bank (24 wide bands) added to 1000 int16+ramp bands, 6 s, stride 4:
+  identical result (env20 2.95/3.24 either way); the fitter, started from the original's band levels, never uses the
+  bank. The bank's value is where a decoder can't predict narrow-band noise, so only training can judge it.
+  (1000 int16+ramp bands with ideal controls: env20 ~3.0, tail_cut 0.85-1.7, floor ~0.)
+
+### Queue (~/night.sh, from ~02:00, five in parallel)
+transenv, clean1000env, syn500env (percussion); clean1000env (harbour, drone_sampled). PLANC after all.

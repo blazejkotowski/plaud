@@ -54,6 +54,9 @@ def main():
   ap.add_argument("--flatten", action="store_true")
   ap.add_argument("--fb", nargs="*", default=[], help="filterbank options key=value (flatten_noise=1 flatten_iters=8 "
                   "clean_stopband=1 noise_bits=16); builds a new synth with them")
+  ap.add_argument("--seconds", type=float, default=0, help="fit only the first N seconds of each passage")
+  ap.add_argument("--extra-bank", type=int, default=0, help="add a second bank of N wide flattened int16 bands "
+                  "(a transient synth), fitted jointly")
   ap.add_argument("--no-model", action="store_true", help="skip scoring the trained model's reconstruction")
   args = ap.parse_args()
 
@@ -79,6 +82,11 @@ def main():
     scale = (flat.abs().amax(1) / 127.0).clamp_min(1e-12)
     fb.noisebands = torch.round(flat / scale[:, None]).clamp(-128, 127).to(torch.int8).cuda()
     fb.noisebands_scale = scale.cuda()
+  xb = None
+  if args.extra_bank:
+    from ddsp.synths.synths import NoiseBandSynth
+    xb = NoiseBandSynth(n_filters=args.extra_bank, fs=int(cfg.audio.fs), resampling_factor=rf, device="cuda",
+                        flatten_noise=True, flatten_iters=8, clean_stopband=True, noise_bits=16, ramp=True).cuda().eval()
   band_len = nb._noisebands.shape[-1]
   env = EnvelopeLoss(fs=int(cfg.audio.fs), smooth_ms=args.env_smooth).cuda()
   os.makedirs(args.out, exist_ok=True)
@@ -103,12 +111,20 @@ def main():
     amp = torch.exp(log_amp)
     if args.stride > 1:
       amp = torch.nn.functional.interpolate(amp, size=n_ctrl_cur[0], mode="linear", align_corners=False)
-    return nb(amp, limit_components=0.0)          # [1, 1, n]
+    out = nb(amp[:, :nb.n_params], limit_components=0.0)          # [1, 1, n]
+    if xb is not None:
+      xb._noisebands_shift = shift % xb._noisebands.shape[-1]
+      xb._ramp_prev = torch.zeros(0, 0, 0, device=amp.device)
+      out = out + xb(amp[:, nb.n_params:], limit_components=0.0)
+    return out
   n_ctrl_cur = [0]
 
   for p in args.passages:
     orig = os.path.join(args.results, f"p{p:02d}_orig.wav")
     y, fs = sf.read(orig, dtype="float32", always_2d=True)
+    if args.seconds:
+      y = y[: int(args.seconds * fs)]
+      orig = os.path.join(args.out, f"p{p:02d}_orig.wav"); os.makedirs(args.out, exist_ok=True); sf.write(orig, y, fs)
     y = torch.tensor(y.mean(1), device="cuda")
     n_ctrl = len(y) // rf
     y = y[: n_ctrl * rf][None, None]
@@ -118,6 +134,8 @@ def main():
       n_ctrl_cur[0] = n_ctrl
       if args.init == "analysis":
         log_amp = analysis_init(y).detach().clone()
+        if xb is not None:
+          log_amp = torch.cat([log_amp, torch.full((1, xb.n_params, log_amp.shape[-1]), -9.0, device="cuda")], 1)
         if args.stride > 1:
           log_amp = log_amp[:, :, ::args.stride]
         log_amp = log_amp.requires_grad_(True)
