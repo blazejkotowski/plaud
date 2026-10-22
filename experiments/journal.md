@@ -64,3 +64,29 @@ Tested onset measures against the rating tag "soft attacks" (37 of 64 takes): le
 separates tagged from untagged takes (best: 1-4 kHz rise, p=0.13, rating rho +0.30). Level-based attack measures
 don't capture the complaint; most takes carry the tag (all are softer than the original). Judging stays
 env20 + tail_cut + floor; the transient runs will be judged by ear on attacks.
+
+### 01:50 flattened bands without retraining (re-render of the factory models, 4 passages per set)
+Same trained models, noise bands re-baked flattened (8 alternating passes, clean stopband, int16), each band rescaled
+to the old band's RMS; flat16lin adds linear ramps.
+
+| set | take | env20 | tail_cut | floor | hf20 |
+|---|---|---|---|---|---|
+| harbour | factory | 5.48 | 2.43 | 0.29 | 5.37 |
+| harbour | flat16lin | **4.91** | 2.22 | 0.64 | **2.89** |
+| drone | factory | 5.52 | 2.90 | 0.66 | 5.04 |
+| drone | flat16lin | **4.84** | 2.57 | 0.99 | 5.71 |
+| percussion | factory | 5.52 | 1.23 | 0.25 | 3.52 |
+| percussion | flat16lin | **5.16** | 1.10 | 0.53 | 3.50 |
+
+env20 and tail_cut better everywhere, floor +0.3-0.4 dB (narrow bands' random dips are gone and the model never
+learned to compensate). Supports the user's "phasy" = narrow-band swirl. Needs ears; a re-export-only option.
+-> harbour and drone universality runs switched from clean1000env to flat1000env (flattened 1000 bands, int16,
+ramps, EnvelopeLoss) so the decoder can learn the floor.
+
+### 01:55 finished: env, syn250 (percussion)
+env plateaus from e100 (env20 4.03-4.04, tail_cut 1.61, floor 0.39-0.52): a recipe can be judged at e80-e100.
+syn250 e160: env20 5.66, tail_cut 2.12, floor 1.12 (rated worst at e100) -> 250 flattened bands with MRSTFT alone:
+dead; syn500env tests the wide-band synth with EnvelopeLoss.
+
+### Runs now (5 in parallel)
+percussion: transenv, clean1000env (its control), syn500env; harbour, drone_sampled: flat1000env.
