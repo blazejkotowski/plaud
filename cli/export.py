@@ -1293,6 +1293,9 @@ def load_discrete_wrapper(config, cfg, device='cpu'):
                                    **weights_only_false_kwargs(DDSP.load_from_checkpoint),
                                    control_space=control_space).to('cpu')
   ddsp.streaming(False)
+  if getattr(config, 'rebake_noise', 'none') != 'none':
+    from ddsp.synths.rebake import rebake_noise
+    rebake_noise(ddsp, flatten=config.rebake_noise == 'flat16lin')
 
   style_table = None
   if int(getattr(prior_discrete, '_style_dim', 0)) > 0:
@@ -1341,6 +1344,10 @@ if __name__ == '__main__':
                       help='Faithful post-net checkpoint. Adds a runtime postnet_mix attribute '
                            '(0 = raw synth, 1 = fully transformed). With --config, auto-resolved from '
                            'training/postnet/<name>/ when present; pass a path to override.')
+  parser.add_argument('--rebake_noise', default='none', choices=['none', 'int16lin', 'flat16lin'],
+                      help='Re-bake a model trained on the plain int8 bands (RMS-matched, same layout): int16lin = 16-bit '
+                           'bands + linear amplitude ramps (no quantisation hiss, no zipper); flat16lin also flattens '
+                           'each band\'s random envelope (less phasy). See ddsp/synths/rebake.py.')
   parser.add_argument('--no_postnet', dest='no_postnet', action='store_true', default=False,
                       help='Do not attach a post-net even if one exists under --config.')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
@@ -1470,6 +1477,9 @@ if __name__ == '__main__':
 
   ddsp = DDSP.load_from_checkpoint(checkpoint_path, strict=False, streaming=True, device='cpu', control_space=control_space, **weights_only_false_kwargs(DDSP.load_from_checkpoint)).to('cpu')
   ddsp.streaming(True)
+  if config.rebake_noise != 'none':
+    from ddsp.synths.rebake import rebake_noise
+    print(f"rebake_noise={config.rebake_noise}: {rebake_noise(ddsp, flatten=config.rebake_noise == 'flat16lin')} synth(s)")
 
   if config.prior_kind == 'discrete' and prior_discrete is not None:
     # Style models: precompute per-track style centroids -> the XY-pad style map.
