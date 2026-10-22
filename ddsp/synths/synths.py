@@ -407,18 +407,14 @@ class NoiseBandSynth(BaseSynth):
         t += take; b = (b + take) % n_blocks
       return out.reshape(1, 1, -1)
 
-    # General path: training or batch_size > 1
-    upsampled_amplitudes = amplitudes.repeat_interleave(rf, dim=-1)
-    signal = torch.zeros(batch_size, 1, total_len, dtype=upsampled_amplitudes.dtype, device=upsampled_amplitudes.device)
-    out_pos, nb_pos = 0, start_pos
-    while out_pos < total_len:
-      avail = band_len - nb_pos
-      take = min(avail, total_len - out_pos)
-      nb_chunk = noisebands[:, nb_pos:nb_pos+take].to(torch.float32) * nb_scale.unsqueeze(-1)
-      amp_chunk = upsampled_amplitudes[:, :, out_pos:out_pos+take]
-      signal[:, :, out_pos:out_pos+take] = (amp_chunk * nb_chunk).sum(dim=1, keepdim=True)
-      out_pos += take; nb_pos = (nb_pos + take) % band_len
-    return signal
+    # General path: training or batch_size > 1. Per control frame the output is amplitudes [B, bands] @ that frame's
+    # noise [bands, rf]: one bmm over frames, so the [B, bands, samples] upsampled amplitudes and their product with
+    # the noise (several GB at training batch sizes, kept for backward) are never materialised.
+    idx = (start_pos + torch.arange(total_len, device=amplitudes.device)) % band_len
+    nb_seg = noisebands[:, idx].to(torch.float32) * nb_scale.unsqueeze(-1)                 # [bands, total_len]
+    nb_blk = nb_seg.view(nb_seg.shape[0], n_ctrl, rf).permute(1, 0, 2)                   # [n_ctrl, bands, rf]
+    out = torch.bmm(amplitudes.permute(2, 0, 1), nb_blk)                                   # [n_ctrl, B, rf]
+    return out.permute(1, 0, 2).reshape(batch_size, 1, total_len)
 
   @property
   def _noisebands(self):
