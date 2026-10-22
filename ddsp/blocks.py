@@ -182,7 +182,10 @@ class Decoder(nn.Module):
                output_mlp_layers: int = 3,
                gru_layers: int = 1,
                temporal_stride: int = 1,
-               streaming: bool = False):
+               streaming: bool = False,
+               gate_feature: int = -1,
+               gate_start: int = 0,
+               gate_count: int = 0):
     """
     Arguments:
       - n_params: int, the number of synthesis parameters (per channel)
@@ -193,10 +196,18 @@ class Decoder(nn.Module):
       - gru_layers: int, the number of GRU layers in the decoder
       - temporal_stride: int, subsample time axist by this factor before the GRU, upsample after
       - streaming: bool, streaming mode (realtime)
+      - gate_feature, gate_start, gate_count: multiply the parameters [gate_start, gate_start + gate_count) (a
+        transient synth's) by feature column gate_feature (an onset envelope) at the full control rate, after the
+        temporal stride's upsampling: the decoder shapes the hits, the feature times them. -1 = no gate.
     """
     super().__init__()
 
     self.n_params = n_params
+    self.gate_feature = gate_feature
+    mask = torch.zeros(n_params)
+    if gate_feature >= 0:
+      mask[gate_start:gate_start + gate_count] = 1.0
+    self.register_buffer('_gate_mask', mask, persistent=False)
     self.n_channels = n_channels
     self.streaming = streaming
     self.temporal_stride = temporal_stride
@@ -233,6 +244,7 @@ class Decoder(nn.Module):
     """
     # Store for upsampling
     T = z.shape[1]
+    gate = features[:, :, max(self.gate_feature, 0):max(self.gate_feature, 0) + 1]   # full rate, before subsampling
 
     # Temporal subsampling: process at lower resolution through GRU
     if self.temporal_stride > 1:
@@ -273,6 +285,8 @@ class Decoder(nn.Module):
     # Expose the channel axis -> [batch_size, n_channels, n_params, n_signal]
     batch_size, n_signal = output.shape[0], output.shape[1]
     output = output.view(batch_size, n_signal, self.n_channels, self.n_params)
+    if self.gate_feature >= 0:
+      output = output * (1.0 + self._gate_mask * (gate.unsqueeze(-1) - 1.0))
     return output.permute(0, 2, 3, 1)
 
 

@@ -154,6 +154,9 @@ def main(cfg: DictConfig) -> None:
     latent_smoothing_kernel=int(cfg.model.latent_smoothing_kernel),
     decoder_gru_layers=int(cfg.model.decoder_gru_layers),
     decoder_temporal_stride=int(getattr(cfg.model, 'decoder_temporal_stride', 1)),
+    # model.transient_gate: feature name gating model.transient_synth (index into model.synths), e.g. onset / 1
+    transient_gate=str(getattr(cfg.model, 'transient_gate', '') or ''),
+    transient_synth=int(getattr(cfg.model, 'transient_synth', -1)),
     learning_rate=float(cfg.model.learning_rate),
     perceptual_loss_weight=float(getattr(cfg.model, 'perceptual_loss_weight', 0.0)),
     plateau_patience=int(cfg.model.plateau_patience),

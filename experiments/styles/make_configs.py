@@ -16,6 +16,8 @@ set's full factory model (the *_nosilence config, whose trained synth is the E0 
   syn500    E12 the same with 500 bands (the best ideal-control ceiling on drone and harbour, on par on drums)
   syn500env E13 syn500 with the band-envelope loss (the candidate recipe: new synth + MRSTFT + EnvelopeLoss 0.1)
   clean1000env E14 clean1000 (int16 bands, linear ramps; the 1000 bands kept) with the band-envelope loss
+  transenv  E15 clean1000env plus a transient synth: 24 wide flattened noise bands whose amplitudes the decoder
+                shapes and an onset feature (OnsetExtractor, 2.7 ms) gates at the full control rate
 
 Checkpoints every 20 epochs. Style labels come from make_styles.py (experiments/styles/labels).
 
@@ -58,7 +60,8 @@ def main():
                     ("syn250", "250 flattened, band-limited int16 noise bands with linear ramps"),
                     ("syn500", "500 flattened, band-limited int16 noise bands with linear ramps"),
                     ("syn500env", "500 flattened, band-limited int16 noise bands with linear ramps, band-envelope loss"),
-                    ("clean1000env", "int16 noise bands and linear amplitude ramps, band-envelope loss")]:
+                    ("clean1000env", "int16 noise bands and linear amplitude ramps, band-envelope loss"),
+                    ("transenv", "int16 bands, linear ramps, envelope loss, onset-gated transient synth")]:
     c = sub(r"^  name: \S+", f"  name: st_{args.set}_{exp}", base)
     if exp in ("oracle", "k12"):
       c = sub(r"^(data:\n)", rf"\1  styles: {LABELS}/{args.set}_{exp}.npy\n", c)
@@ -67,8 +70,15 @@ def main():
       c = sub(r"(- name: latents\n\s+dim: )2", r"\g<1>4", c)
     if exp in ("rangeadv", "range"):
       c = sub(r"^(losses:\n)", r"\1  - type: DynamicRangeLoss\n    weight: 0.1\n    params:\n      fs: 48000\n", c)
-    if exp in ("env", "syn500env", "clean1000env"):
+    if exp in ("env", "syn500env", "clean1000env", "transenv"):
       c = sub(r"^(losses:\n)", r"\1  - type: EnvelopeLoss\n    weight: 0.1\n    params:\n      fs: 48000\n", c)
+    if exp == "transenv":
+      c = sub(r"^(    - name: latents\n)", "    - name: onset\n      dim: 1\n      source: feature\n      extractor: OnsetExtractor\n"
+              "      params:\n        hop: 128\n\\1", c)
+      c = sub(r"^(\s+)n_filters: (\d+)\n", r"\1n_filters: \2\n\1noise_bits: 16\n\1ramp: true\n"
+              r"    - type: NoiseBandSynth\n      params:\n\1n_filters: 24\n\1flatten_noise: true\n\1flatten_iters: 8\n"
+              r"\1clean_stopband: true\n\1noise_bits: 16\n\1ramp: true\n", c)
+      c = sub(r"^(  latent_smoothing_kernel:)", "  transient_gate: onset\n  transient_synth: 1\n\\1", c)
     if exp in ("clean1000", "clean1000env"):
       c = sub(r"^(\s+)n_filters: (\d+)\n", r"\1n_filters: \2\n\1noise_bits: 16\n\1ramp: true\n", c)
     if exp in ("syn250", "syn500", "syn500env"):

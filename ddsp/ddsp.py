@@ -131,6 +131,8 @@ class DDSP(L.LightningModule):
                decoder_ratios: List[int] = [2, 4, 8],
                decoder_gru_layers: int = 1,
                decoder_temporal_stride: int = 1,
+               transient_gate: str = "",
+               transient_synth: int = -1,
                capacity: int = 64,
                resampling_factor: int = 32,
                learning_rate: float = 1e-3,
@@ -270,7 +272,12 @@ class DDSP(L.LightningModule):
       gru_layers=decoder_gru_layers,
       temporal_stride=decoder_temporal_stride,
       streaming=streaming,
+      gate_feature=self._feature_index(control_space, transient_gate) if transient_gate else -1,
+      gate_start=sum(s.n_params for s in list(self.synths)[:transient_synth]) if transient_synth >= 0 else 0,
+      gate_count=self.synths[transient_synth].n_params if transient_synth >= 0 else 0,
     )
+    if transient_gate:
+      assert transient_synth >= 0 and self.decoder.gate_feature >= 0, f"transient gate '{transient_gate}' needs a feature and a synth"
 
     # (hyperparameters already saved above)
 
