@@ -57,3 +57,10 @@ transenv, clean1000env, syn500env (percussion); clean1000env (harbour, drone_sam
 - Export: encode() computes only rms / spectral_centroid live and compensates the loudness lead by delaying the
   latents (enc_delay). A model with the onset feature exports only with --no_control_stats (encode() then gives zero
   features); if transenv wins, encode() needs a streaming onset (causal window + the same delay trick).
+
+### 02:00 what "soft attacks" means
+Tested onset measures against the rating tag "soft attacks" (37 of 64 takes): level rise at onsets, all bands /
+>4 kHz / 1-4 kHz, 5 ms and 2.7 ms smoothing, and a punch contrast (0-10 ms vs 30-60 ms after the onset). None
+separates tagged from untagged takes (best: 1-4 kHz rise, p=0.13, rating rho +0.30). Level-based attack measures
+don't capture the complaint; most takes carry the tag (all are softer than the original). Judging stays
+env20 + tail_cut + floor; the transient runs will be judged by ear on attacks.
