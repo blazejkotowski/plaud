@@ -90,3 +90,8 @@ dead; syn500env tests the wide-band synth with EnvelopeLoss.
 
 ### Runs now (6 in parallel)
 percussion: transenv, clean1000env (its control), syn500env, flat1000env; harbour, drone_sampled: flat1000env.
+
+### 02:00 re-export option
+`cli/export.py --rebake_noise flat16lin|int16lin` (ddsp/synths/rebake.py): re-bakes a trained model's bands
+(RMS-matched) and turns on ramps. Factory percussion exported to scratch with flat16lin: works, streams seamlessly
+(block-boundary jumps = normal sample steps), 332 MB vs 200 MB (int16 1000 bands). Factory files untouched.
