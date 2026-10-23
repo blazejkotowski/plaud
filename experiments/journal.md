@@ -227,3 +227,8 @@ matched-epoch comparison with harbour transenv) and starts onsetenv in its slot.
 Harbour clean1000env e60: better than the factory model on everything but the floor, fine spectrum included.
 Drone: every new run (plain bands too) has a raised floor (~2.6-3.0 vs 0.77) and worse fine spectrum -> a drone
 problem of the envelope-loss recipe, not of flattening. Open.
+Drone quiet/loud frames per octave (recon - original, 8 passages): clean1000env e40 and flat1000env e100 within ~3 dB
+in quiet frames, so their floor score is again mostly missing within-band dips, not louder quiet moments. The factory
+drone model: +9.6 dB above 16 kHz in quiet frames, +16 dB in loud frames (the int8/zipper hiss); new runs fix it,
+slightly dark at the very top (-3 to -6 dB). The floor measure overstates the new runs' floor on tonal sets: the
+ratings set (percussion) didn't contain this case. Ears decide.
