@@ -283,3 +283,13 @@ Attack error down ~6x and tail_long ~25x, finer spectrum a bit better, envelope 
 is the resolution; it keeps improving to ~0.6 by e70-e90. Blind bench: factory vs hi-res last vs hi-res e90. Export not yet tested at rf 32.
 User verdict (bench): high-res is clearly better than factory, but still not perfect. First change of the series
 that is audible.
+
+### 15:40 DDSP-SFX clicks (ClickSynth) on high-res percussion: the decoder silences them
+ClickSynth (TMS / DDSP-SFX: one impulse per 256 samples, learned position and 16-band log colour, via inverse DCT)
+next to the 1000 bands, onset feature as input. Ungated: clicks at -70 to -83 dB under the noise at e40 (val loss
+0.672 vs 0.682 for plain high-res at e10: no real difference). Gated (onset feature multiplies only the click amplitude):
+-86 to -93 dB at e10; the decoder's click amplitude is ~1e-3 at most while the onset feature is fine (active 20% of
+the time, reaches 1). So it's the loss, not the gate: a magnitude MRSTFT doesn't reward coherence; the high-res noise
+bands already make the attack's energy envelope, so a click is only extra energy to cancel. DDSP-SFX's baseline
+(100 bands, 10 ms frames, 16 kHz) couldn't make sharp attacks at all, so there the clicks had a job. Both runs stopped,
+PLANC restarted. Checkpoints: hr_percussion_hires_click_{ungated,gated}.
