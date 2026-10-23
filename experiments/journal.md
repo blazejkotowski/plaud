@@ -118,3 +118,16 @@ env20 3.62 (factory 5.13), tail_cut 1.18 (2.60), floor 1.89 (0.55; rising from 1
 Long-term spectrum vs original, p00-p03: flat1000env is 6-9 dB too quiet from 250 Hz up (factory: 3-4 dB in the
 mids), with the floor too loud -> compressed dynamics, a form of mush. Watch e60-e100; if it doesn't close, the
 flattened bands need a training fix (level, or the floor), not just more epochs.
+
+### 03:25 checkpoints
+| set | take | env20 | tail_cut | floor | ltas |
+|---|---|---|---|---|---|
+| percussion | env e160 (finished) | 4.02 | 1.60 | 0.43 | 3.66 |
+| percussion | flat1000env e40 | **3.85** | 1.35 | 1.68 | 6.31 |
+| percussion | transenv e20 | 4.80 | 1.62 | 1.79 | **3.84** |
+| percussion | factory | 5.61 | 1.45 | 0.70 | 4.05 |
+| drone | flat1000env e20 | 5.05 | 1.01 | 3.39 | 12.40 |
+| drone | factory | 5.73 | 2.75 | 0.77 | 9.53 |
+Flattened bands: best envelopes and tails on every set, but floor and fine spectrum poor so far (consistent, not
+one run). transenv: transient synth used but quiet at e20 (-14 dB under the body in the 20 ms after onsets; +6 dB
+above its own average there, so the onset gate works).
