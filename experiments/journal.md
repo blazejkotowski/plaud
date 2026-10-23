@@ -179,3 +179,12 @@ Both may or may not be audible -> the bench must include a flattened take. flatg
 flatg1000env e20 ~ flat1000env e20: the gain was not the floor's cause (consistent with 04:30). Stopped
 (*.stopped_e20); slot -> drone clean1000env, so the safe recipe (plain bands + EnvelopeLoss + int16 + ramps) is
 tested on all three sets. Runs: percussion transenv, drone flat1000env, harbour + drone clean1000env.
+
+### 05:50 transenv and nn~
+Full export needs a prior on transenv's 5 controls (the factory prior has 4: "Wrong number of output channels for
+method prior") - hours of training, not tonight. Tested the new parts instead: TorchScript of the decoder with the
+gate (identical to Python), gate on exactly the 24 transient params, onset lane at 0 silences the bank, scripted
+transient synth streamed in 4 blocks identical to the whole render. Export bug fixed on the way: export rebuilds an
+unnamed control space, so the gate column is now kept in the hparams (older checkpoints fall back to the last
+feature, which is the onset in transenv). For the plugin: train a prior with the onset as a control, and add a
+streaming onset to encode().
