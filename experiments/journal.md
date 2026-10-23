@@ -271,3 +271,13 @@ recipe unchanged. Both from scratch, side by side, 2 h wall clock each (the fact
 09:35: restarted as oracle-style high-res (user): rf 32 (0.67 ms), decoder stride 1, latent smoothing 1, feature
 window 256 / hop 32 (shorter would ripple at a kick's pitch). The rf 64 run (stopped at ~e10) is parked as
 hr_percussion_hires_rf64. The encoder's mel analysis is unchanged (torchaudio default 400 / hop 200 samples).
+
+### 11:40 high-res result (rf 32, no smoothing, 2 h alone, ~104 epochs) vs factory (2 h alone, 160 epochs)
+| take | env20 | env100 | tail_cut | floor | attack | tail_long | hf20 | ltas |
+|---|---|---|---|---|---|---|---|---|
+| factory e160 | 5.61 | 4.64 | 1.45 | 0.70 | 3.98 | 4.18 | 3.67 | 4.05 |
+| hr_hires e90 | 5.42 | 4.47 | 2.40 | 0.92 | 0.59 | 0.16 | 3.27 | 3.42 |
+| hr_hires last | 5.62 | 4.67 | 2.71 | 0.69 | 0.69 | 0.19 | 3.41 | 3.49 |
+Attack error down ~6x and tail_long ~25x, finer spectrum a bit better, envelope (env20) unchanged, tails cut more
+(tail_cut +1.0-1.3). Judge level with factory. Every hi-res checkpoint is ~0.6 on attack (e30 onwards), so it is the
+resolution, not the training length. Blind bench: factory vs hi-res last vs hi-res e90. Export not yet tested at rf 32.
