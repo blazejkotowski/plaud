@@ -212,3 +212,18 @@ onsets at e20, -14 dB at e100 (4 passages). The win may come mostly from the ons
 2.7 ms timing control next to the 43 ms loudness) rather than from the extra synth. Ablation `onsetenv` (transenv
 without the bank and gate) queued on percussion: ~/swap_onset.sh stops harbour clean1000env at e60 (enough for a
 matched-epoch comparison with harbour transenv) and starts onsetenv in its slot.
+
+### 07:20 harbour and drone
+| set | take | judge | env20 | tail_cut | floor | hf20 | ltas |
+|---|---|---|---|---|---|---|---|
+| harbour | flat1000env e60 | -0.94 | 3.53 | 0.93 | 2.19 | 2.75 | 9.34 |
+| harbour | clean1000env e60 | -0.82 | 4.07 | 1.06 | 1.40 | 2.55 | **5.61** |
+| harbour | transenv e20 | 0.53 | 4.29 | 1.68 | 1.03 | 3.53 | 6.49 |
+| harbour | factory | 2.62 | 5.13 | 2.60 | 0.55 | 4.34 | 6.43 |
+| drone | flat1000env e100 | -1.94 | 3.89 | 0.93 | 2.74 | 3.77 | 11.23 |
+| drone | clean1000env e40 | -0.62 | 4.72 | 0.94 | 2.99 | 4.71 | 10.17 |
+| drone | transenv e20 | 0.45 | 5.15 | 1.34 | 2.63 | 5.66 | 11.11 |
+| drone | factory | 1.91 | 5.73 | 2.75 | 0.77 | 4.83 | 9.53 |
+Harbour clean1000env e60: better than the factory model on everything but the floor, fine spectrum included.
+Drone: every new run (plain bands too) has a raised floor (~2.6-3.0 vs 0.77) and worse fine spectrum -> a drone
+problem of the envelope-loss recipe, not of flattening. Open.
