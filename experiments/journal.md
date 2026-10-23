@@ -265,3 +265,6 @@ window (librosa rms 2048/512): a likely cause of the soft attacks. hr_percussion
 decoder stride 2 (a decoder output every 2.7 ms), latent smoothing kept at 344 ms. hr_percussion_base: the factory
 recipe unchanged. Both from scratch, side by side, 2 h wall clock each (the factory synth's own training time,
 03:21-05:19 on 10-20). experiments/hires/run.sh; results in experiments/styles/results/percussion/hr_*.
+09:40: fresh baseline stopped (at e20). The shipped factory synth trained alone on the GPU for 2 h (10-20
+03:21-05:19, no overlapping run), so it is the equal-time baseline; hr_percussion_hires now has the GPU to itself
+(it shared it for its first ~25 min).
