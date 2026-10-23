@@ -137,3 +137,18 @@ The bake normalises all bands by the loudest sample; flattened bands have lower 
 +5.1 dB louder per unit amplitude than a plain band. The decoder starts ~5 dB too loud and must learn a different
 level map. `match_plain_gain` normalises by the plain peak (0.00 dB vs plain); experiment flatg1000env ready for the
 second round if flat1000env's floor hasn't closed by e60.
+
+### 04:15 e40/e60 and a pivot
+| set | take | env20 | tail_cut | floor | ltas |
+|---|---|---|---|---|---|
+| percussion | flat1000env e60 | **3.61** | **1.19** | 1.77 | 5.53 |
+| percussion | transenv e40 | 4.31 | 1.64 | 1.06 | **3.52** |
+| percussion | env e40 / e160 | 4.39 / 4.02 | 1.94 / 1.60 | 0.63 / 0.43 | 4.30 / 3.66 |
+| harbour | flat1000env e60 | 3.53 | 0.93 | 2.19 (rising) | 9.34 |
+| drone | flat1000env e40 | 4.52 | 0.91 | 3.64 (rising) | 13.53 |
+Flattened bands: best envelopes and tails everywhere, but the floor doesn't close (rises on harbour and drone) and
+the fine spectrum stays off: not a recipe as is (the floor is audible per the ratings). transenv e40 slightly ahead
+of env at e40, best fine spectrum of all.
+Pivot: percussion flat1000env -> flatg1000env (gain-matched flattened bands: tests the gain suspect); harbour
+flat1000env -> clean1000env (the safe recipe off percussion). Drone flat1000env and transenv continue.
+Stopped folders: *.flat1000env.stopped_e60.
