@@ -293,3 +293,22 @@ the time, reaches 1). So it's the loss, not the gate: a magnitude MRSTFT doesn't
 bands already make the attack's energy envelope, so a click is only extra energy to cancel. DDSP-SFX's baseline
 (100 bands, 10 ms frames, 16 kHz) couldn't make sharp attacks at all, so there the clicks had a job. Both runs stopped,
 PLANC restarted. Checkpoints: hr_percussion_hires_click_{ungated,gated}.
+
+## 2026-10-24 phase oracle (no training)
+
+Question: is coherent phase worth a magnitude-decoder + phase-reconstruction synth? Original STFT magnitude resynthesised
+with random phase (about the noise-band ceiling) vs RTPGHI phase (experiments/phase_oracle). Means over p00-p03:
+
+| set | take | attack | tail_cut | env20 | ltas |
+|---|---|---|---|---|---|
+| percussion | factory e160 | 5.03 | 1.23 | 5.52 | 3.86 |
+| percussion | orig mag, random phase | 2.85 | 6.03 | 6.71 | 5.64 |
+| percussion | orig mag, RTPGHI 1024/256 | 0.02 | 0.41 | 1.47 | 1.18 |
+| percussion | orig mag, RTPGHI 512/128 no lookahead | 0.03 | 0.66 | 2.00 | 1.59 |
+| percussion | factory re-phased with RTPGHI | 4.97 | 1.37 | 5.88 | 3.56 |
+
+Harbour and drone show the same pattern (scores.json). Even the true magnitude played with random phase scores worse than the
+factory model on env20 and tail_cut; with RTPGHI phase it is near-transparent, at 11 ms latency as well. Re-phasing the
+factory output doesn't help: its magnitudes are already smeared. So the ceiling of a random-phase synth is low, and a
+magnitude decoder + RTPGHI has a much higher one; whether a decoder can reach it is the open question. Bench:
+https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637

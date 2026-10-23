@@ -1,0 +1,163 @@
+{
+ "name": "phase-oracle-2026-10-24",
+ "title": "Phase Oracle",
+ "intro": "Does coherent phase make PLAUD-style resynthesis punchier? No training: the original's own spectrogram magnitude played back with random phase (roughly the ceiling for noise bands) or with phase rebuilt from the magnitude (RTPGHI), plus the factory model as it is and re-phased. Takes are blind and shuffled per passage. Rate each against the original (0 = unrelated or broken, 100 = indistinguishable). In the last set everything is bent down a fourth, so rate how clean and punchy it stays.",
+ "sets": [
+  {
+   "id": "percussion",
+   "title": "Percussion",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "as it is",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/percussion/base/e160"
+    },
+    {
+     "id": "orig_random",
+     "name": "Original magnitude, random phase",
+     "sub": "1024/256: about the best noise bands can do",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/orig_random"
+    },
+    {
+     "id": "orig_pghi",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "1024/256, one-hop lookahead (~27 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/orig_pghi"
+    },
+    {
+     "id": "orig_pghi512",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "512/128, no lookahead (~11 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/orig_pghi512"
+    },
+    {
+     "id": "factory_pghi",
+     "name": "Factory model, re-phased",
+     "sub": "its output's magnitude with RTPGHI phase, 1024/256",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/factory_pghi"
+    }
+   ]
+  },
+  {
+   "id": "harbour",
+   "title": "Harbour",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "as it is",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/harbour/base/e160"
+    },
+    {
+     "id": "orig_random",
+     "name": "Original magnitude, random phase",
+     "sub": "1024/256: about the best noise bands can do",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/harbour/orig_random"
+    },
+    {
+     "id": "orig_pghi",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "1024/256, one-hop lookahead (~27 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/harbour/orig_pghi"
+    },
+    {
+     "id": "orig_pghi512",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "512/128, no lookahead (~11 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/harbour/orig_pghi512"
+    },
+    {
+     "id": "factory_pghi",
+     "name": "Factory model, re-phased",
+     "sub": "its output's magnitude with RTPGHI phase, 1024/256",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/harbour/factory_pghi"
+    }
+   ]
+  },
+  {
+   "id": "drone_sampled",
+   "title": "Drone",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "as it is",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/drone_sampled/base/e160"
+    },
+    {
+     "id": "orig_random",
+     "name": "Original magnitude, random phase",
+     "sub": "1024/256: about the best noise bands can do",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/drone_sampled/orig_random"
+    },
+    {
+     "id": "orig_pghi",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "1024/256, one-hop lookahead (~27 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/drone_sampled/orig_pghi"
+    },
+    {
+     "id": "orig_pghi512",
+     "name": "Original magnitude, RTPGHI phase",
+     "sub": "512/128, no lookahead (~11 ms)",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/drone_sampled/orig_pghi512"
+    },
+    {
+     "id": "factory_pghi",
+     "name": "Factory model, re-phased",
+     "sub": "its output's magnitude with RTPGHI phase, 1024/256",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/drone_sampled/factory_pghi"
+    }
+   ]
+  },
+  {
+   "id": "bent",
+   "title": "Percussion bent down a fourth (rate cleanliness, not likeness)",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "bent_random",
+     "name": "Bent down a fourth, random phase",
+     "sub": "",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/bent_random"
+    },
+    {
+     "id": "bent_pghi",
+     "name": "Bent down a fourth, RTPGHI phase",
+     "sub": "",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/bent_pghi"
+    },
+    {
+     "id": "bent_pghi_half",
+     "name": "Bent down a fourth, RTPGHI half-scrambled",
+     "sub": "the coherence knob at 50%",
+     "dir": "/home/btadeusz/code/plaud/experiments/phase_oracle/results/percussion/bent_pghi_half"
+    }
+   ]
+  }
+ ]
+}
