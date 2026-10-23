@@ -152,3 +152,13 @@ of env at e40, best fine spectrum of all.
 Pivot: percussion flat1000env -> flatg1000env (gain-matched flattened bands: tests the gain suspect); harbour
 flat1000env -> clean1000env (the safe recipe off percussion). Drone flat1000env and transenv continue.
 Stopped folders: *.flat1000env.stopped_e60.
+
+### 04:30 correction: what the flattened runs' floor and ltas scores mean
+Level per octave, reconstruction minus original, in the original's quietest / loudest 20% of frames (8 passages):
+- percussion quiet frames: flat1000env e60 within ~1 dB in every octave (env e100 similar). Factory: +37 dB above
+  16 kHz in quiet frames (the int8 + zipper hiss), +22 dB in loud frames; every new run fixed it.
+- loud frames: flat1000env within ~2 dB (percussion and harbour).
+So the flattened runs are NOT quieter overall (the 03:00 note was wrong: mean dB differences over 6 Hz bins exaggerate
+fine-structure mismatch) and their quiet moments are not louder. Their floor score comes from bands that no longer
+dip within themselves (the 10th percentile of each 20 ms band level), their ltas from less peaky fine spectra.
+Both may or may not be audible -> the bench must include a flattened take. flatg1000env still tests the gain.
