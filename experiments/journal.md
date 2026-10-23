@@ -279,5 +279,5 @@ hr_percussion_hires_rf64. The encoder's mel analysis is unchanged (torchaudio de
 | hr_hires e90 | 5.42 | 4.47 | 2.40 | 0.92 | 0.59 | 0.16 | 3.27 | 3.42 |
 | hr_hires last | 5.62 | 4.67 | 2.71 | 0.69 | 0.69 | 0.19 | 3.41 | 3.49 |
 Attack error down ~6x and tail_long ~25x, finer spectrum a bit better, envelope (env20) unchanged, tails cut more
-(tail_cut +1.0-1.3). Judge level with factory. Every hi-res checkpoint is ~0.6 on attack (e30 onwards), so it is the
-resolution, not the training length. Blind bench: factory vs hi-res last vs hi-res e90. Export not yet tested at rf 32.
+(tail_cut +1.0-1.3). Judge level with factory. Attack is already 1.5 at e10 and 1.0 at e30 (factory 3.98 at e160), so most of the gain
+is the resolution; it keeps improving to ~0.6 by e70-e90. Blind bench: factory vs hi-res last vs hi-res e90. Export not yet tested at rf 32.
