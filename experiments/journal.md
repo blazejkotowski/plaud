@@ -102,3 +102,6 @@ clean1000env and syn500env at e20 (folders *.stopped_e20) for transenv (attacks,
 flat1000env (universality). Now: percussion flat1000env + transenv, harbour + drone flat1000env.
 Evaluation moved to CPU (`eval_passages.py --device cpu`) so it can't push a training run over.
 harbour flat1000env e20: env20 3.88 vs factory 5.13, tail_cut 1.48 vs 2.60, floor 1.43 vs 0.55, ltas 12.8 vs 6.4.
+Percussion e20 (judge = z-sum, lower better): flat1000env env20 4.27, tail_cut 1.31 (best of all takes), floor 2.39,
+ltas 6.35; syn500env 4.21 / 1.48 / 2.20 / 6.17; clean1000env 4.78 / 2.33 / 0.84 / 4.83 (~ env e20: the int16+ramp
+fix doesn't change learning). Flattened bands: best envelopes/tails early, floor and fine spectrum poor -> watch e40.
