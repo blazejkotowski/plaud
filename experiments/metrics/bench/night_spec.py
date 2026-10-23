@@ -17,8 +17,10 @@ RUNS = {
   "percussion": [("env", "Envelope loss", "1000 plain bands"), ("transenv", "Envelope loss + transient synth", ""),
                  ("flat1000env", "Envelope loss, flattened bands", "")],
   "harbour": [("clean1000env", "Envelope loss", "1000 plain bands, 16-bit, ramps"),
+              ("transenv", "Envelope loss + transient synth", ""),
               ("flat1000env", "Envelope loss, flattened bands", "")],
   "drone_sampled": [("clean1000env", "Envelope loss", "1000 plain bands, 16-bit, ramps"),
+                    ("transenv", "Envelope loss + transient synth", ""),
                     ("flat1000env", "Envelope loss, flattened bands", "")],
 }
 TITLES = {"percussion": "Percussion", "harbour": "Harbour", "drone_sampled": "Drone"}
