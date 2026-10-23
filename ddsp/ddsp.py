@@ -133,6 +133,7 @@ class DDSP(L.LightningModule):
                decoder_temporal_stride: int = 1,
                transient_gate: str = "",
                transient_synth: int = -1,
+               transient_gate_index: int = -1,
                capacity: int = 64,
                resampling_factor: int = 32,
                learning_rate: float = 1e-3,
@@ -262,6 +263,16 @@ class DDSP(L.LightningModule):
     self.n_styles, self.style_dim = int(n_styles), int(style_dim) if n_styles > 0 else 0
     self.style_emb = torch.nn.Embedding(self.n_styles, self.style_dim) if self.n_styles > 0 else None
 
+    ## Transient gate: the feature column gating the transient synth. By name when the control space has names;
+    ## export rebuilds an unnamed one, so the column is also kept in the hparams (older checkpoints: the last
+    ## feature, where the onset feature sits in the transenv configs)
+    gate_index = -1
+    if transient_gate:
+      gate_index = self._feature_index(control_space, transient_gate)
+      if gate_index < 0:
+        gate_index = int(transient_gate_index) if int(transient_gate_index) >= 0 else max(self.feature_dim, 1) - 1
+      self.hparams['transient_gate_index'] = gate_index
+
     ## Decoder to predict the amplitudes of the noise bands
     self.decoder = Decoder(
       n_params=self._total_synth_params,
@@ -272,7 +283,7 @@ class DDSP(L.LightningModule):
       gru_layers=decoder_gru_layers,
       temporal_stride=decoder_temporal_stride,
       streaming=streaming,
-      gate_feature=self._feature_index(control_space, transient_gate) if transient_gate else -1,
+      gate_feature=gate_index,
       gate_start=sum(s.n_params for s in list(self.synths)[:transient_synth]) if transient_synth >= 0 else 0,
       gate_count=self.synths[transient_synth].n_params if transient_synth >= 0 else 0,
     )
