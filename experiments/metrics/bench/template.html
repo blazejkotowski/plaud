@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLAUD Rating Bench</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: intro, then one bench per 16 s passage (shared transport, blind takes with a 0-100 slider and fault tags), then a sticky export bar */
+:root {
+  --bg: #f3f4f1; --panel: #ffffff; --fg: #1d211f; --muted: #66706b; --line: #d9ddd8;
+  --accent: #1f7a68; --accent-soft: #dcefe9; --warn: #b4462f; --warn-soft: #f6e1db;
+  --sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141716; --panel: #1c201e; --fg: #e6e9e6; --muted: #929b96; --line: #2e3431;
+  --accent: #5cc4ad; --accent-soft: #1f3631; --warn: #e98a73; --warn-soft: #3a2420; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141716; --panel: #1c201e; --fg: #e6e9e6; --muted: #929b96; --line: #2e3431;
+  --accent: #5cc4ad; --accent-soft: #1f3631; --warn: #e98a73; --warn-soft: #3a2420; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 32px 16px 96px; }
+main { max-width: 860px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 26px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 17px; font-weight: 600; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.intro { display: grid; gap: 10px; color: var(--muted); }
+.intro strong { color: var(--fg); font-weight: 500; }
+kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--panel); }
+.bench { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; }
+.bench header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.progress { font: 12px var(--mono); color: var(--muted); }
+.transport { display: flex; align-items: center; gap: 12px; }
+.play { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--accent); color: var(--panel); cursor: pointer; flex: none; display: grid; place-items: center; }
+.play svg { width: 16px; height: 16px; fill: currentColor; }
+button:focus-visible, .scrub:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scrub { position: relative; flex: 1; min-width: 0; height: 34px; cursor: pointer; border-radius: 6px; background: var(--bg); overflow: hidden; touch-action: none; }
+.scrub .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent-soft); }
+.scrub .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.scrub .tick span { position: absolute; bottom: 2px; left: 4px; font: 10px var(--mono); color: var(--muted); }
+.scrub .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); left: 0; }
+.time { font: 12px var(--mono); color: var(--muted); width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.takes { display: grid; gap: 6px; }
+.take { display: grid; grid-template-columns: 150px 1fr 44px; gap: 6px 12px; align-items: center; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; }
+.take.active { border-color: var(--accent); background: var(--accent-soft); }
+.pick { display: flex; align-items: baseline; gap: 8px; font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
+.pick .key { font: 12px var(--mono); color: var(--muted); width: 14px; }
+.pick small { display: block; color: var(--muted); font-size: 12px; }
+.take input[type=range] { width: 100%; accent-color: var(--accent); }
+.val { font: 13px var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.val.set { color: var(--fg); }
+.tags { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font: 12px var(--sans); border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 1px 9px; cursor: pointer; }
+.tag[aria-pressed="true"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.scale { display: grid; grid-template-columns: 150px 1fr 44px; gap: 12px; padding: 0 11px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.scale div { display: flex; justify-content: space-between; }
+.note { width: 100%; font: 13px var(--sans); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px; }
+.bar .in { max-width: 860px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bar .count { font: 13px var(--mono); color: var(--muted); margin-right: auto; }
+.btn { font: 500 14px var(--sans); border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+@media (max-width: 560px) { .take, .scale { grid-template-columns: 1fr 40px; } .take .pick { grid-column: 1 / 3; } .take input[type=range] { grid-column: 1; } .tags { grid-column: 1 / 3; } .scale span:first-child { display: none; } }
+</style></head>
+<body>
+<main>
+  <div class="intro">
+    <h1>Rate the reconstructions</h1>
+    <p>/*INTRO*/</p>
+    <p>These ratings become the test set for the new metrics: a metric only gets trusted for training if it agrees with them. Your ratings stay in this browser as you go. When done, press <strong>Copy ratings</strong> and paste the result into the Claude session.</p>
+    <p>Click a take name or press <kbd>0</kbd> for the original, <kbd>1</kbd>–<kbd>8</kbd> for the takes of the passage you last touched; <kbd>space</kbd> plays or pauses. Switching keeps the playhead.</p>
+  </div>
+  <div id="benches" style="display:grid;gap:16px"></div>
+</main>
+<div class="bar"><div class="in">
+  <span class="count" id="count"></span>
+  <button class="btn" id="reveal">Reveal takes</button>
+  <button class="btn primary" id="copy">Copy ratings</button>
+</div></div>
+<script>
+const BENCH = /*BENCH*/null/*END*/;
+const TAGS = ["cut tails", "mushy", "soft attacks", "hiss / noise floor", "dull highs", "clicks / artifacts", "wrong timbre"];
+const DUR = 16, PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>', PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+const KEY = "plaud-rating-" + BENCH.name;
+let state = { seed: Math.floor(Math.random() * 1e6), ratings: {}, notes: {}, revealed: false };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.seed) state = Object.assign(state, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} updateCount(); };
+function shuffled(a, seed) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { seed = (seed * 9301 + 49297) % 233280; const j = Math.floor(seed / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const fmt = t => t.toFixed(2).padStart(5, "0") + " s";
+const benches = []; let current = null;
+
+function build() {
+  benches.forEach(b => b.audios.forEach(a => a.pause()));
+  benches.length = 0; current = null;
+  const root = document.getElementById("benches"); root.innerHTML = "";
+  let pi = 0;
+  BENCH.sets.forEach(set => set.passages.forEach((pp, k) => {
+    const p = `${set.id}/${pp}`, TAKES = set.takes; pi++;
+    const order = shuffled(TAKES, state.seed + pi * 7919);
+    const el = document.createElement("section"); el.className = "bench";
+    el.innerHTML = `<header><h2>${set.title} · passage ${k + 1}</h2><span class="progress"></span></header>
+      <div class="transport"><button class="play" aria-label="Play ${set.title} passage ${k + 1}">${PLAY}</button>
+        <div class="scrub" tabindex="0" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="16" aria-valuenow="0"><div class="fill"></div>${[...Array(8).keys()].map(k => `<div class="tick" style="left:${k * 12.5}%"><span>${k * 2}</span></div>`).join("")}<div class="head"></div></div>
+        <span class="time">00.00 s</span></div>
+      <div class="takes"><div class="scale"><span></span><div><span>Broken</span><span>Poor</span><span>Fair</span><span>Good</span><span>Same</span></div><span></span></div></div>
+      <input class="note" placeholder="Notes on this passage (optional)" aria-label="Notes on ${set.title} passage ${k + 1}">`;
+    const list = el.querySelector(".takes");
+    const b = { el, p, audios: [], rows: [], active: 0, playing: false };
+    const rows = [["orig", "Original", "reference"], ...order];
+    rows.forEach((t, i) => {
+      const [id, name, sub] = t;
+      const a = new Audio(`audio/${set.id}_${pp}_${id.replace("/", "_")}.mp3`); a.preload = "auto"; a.loop = true; b.audios.push(a);
+      const row = document.createElement("div"); row.className = "take" + (i === 0 ? " active" : "");
+      const label = i === 0 ? name : state.revealed ? `${name}<small>${sub}</small>` : `Take ${"ABCDEFGHIJ"[i - 1]}`;
+      if (i === 0) {
+        row.innerHTML = `<button class="pick"><span class="key">0</span><span>${label}<small>${sub}</small></span></button><span></span><span></span>`;
+      } else {
+        const r = (state.ratings[p] || {})[id] || { score: null, tags: [] };
+        row.innerHTML = `<button class="pick"><span class="key">${i}</span><span>${label}</span></button>
+          <input type="range" min="0" max="100" step="1" value="${r.score ?? 50}" aria-label="Rating for ${state.revealed ? name + " " + sub : "take " + "ABCDEFGHIJ"[i - 1]}">
+          <span class="val ${r.score === null ? "" : "set"}">${r.score ?? "–"}</span>
+          <div class="tags">${TAGS.map(g => `<button class="tag" aria-pressed="${r.tags.includes(g)}">${g}</button>`).join("")}</div>`;
+        const get = () => (state.ratings[p] ||= {})[id] ||= { score: null, tags: [] };
+        const slider = row.querySelector("input"), val = row.querySelector(".val");
+        slider.addEventListener("input", () => { get().score = +slider.value; val.textContent = slider.value; val.classList.add("set"); save(); });
+        slider.addEventListener("pointerdown", () => select(b, i));
+        row.querySelectorAll(".tag").forEach(tb => tb.onclick = () => {
+          const rr = get(), g = tb.textContent, k = rr.tags.indexOf(g);
+          k < 0 ? rr.tags.push(g) : rr.tags.splice(k, 1); tb.setAttribute("aria-pressed", k < 0); save();
+        });
+      }
+      row.querySelector(".pick").onclick = () => { select(b, i); if (!b.playing) toggle(b); };
+      list.appendChild(row); b.rows.push(row);
+    });
+    const note = el.querySelector(".note"); note.value = state.notes[p] || "";
+    note.addEventListener("input", () => { state.notes[p] = note.value; save(); });
+    b.progress = el.querySelector(".progress");
+    b.scrub = el.querySelector(".scrub"); b.time = el.querySelector(".time"); b.playBtn = el.querySelector(".play");
+    b.playBtn.onclick = () => toggle(b);
+    const seek = x => { const rc = b.scrub.getBoundingClientRect(); b.audios[b.active].currentTime = Math.max(0, Math.min(1, (x - rc.left) / rc.width)) * DUR; current = b; };
+    b.scrub.addEventListener("pointerdown", e => { seek(e.clientX); b.scrub.setPointerCapture(e.pointerId); });
+    b.scrub.addEventListener("pointermove", e => { if (e.buttons) seek(e.clientX); });
+    b.scrub.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const a = b.audios[b.active]; a.currentTime = Math.max(0, Math.min(DUR, a.currentTime + (e.key === "ArrowRight" ? 2 : -2))); } });
+    el.addEventListener("pointerdown", () => { current = b; });
+    b.takes = TAKES;
+    root.appendChild(el); benches.push(b);
+  }));
+  document.getElementById("reveal").textContent = state.revealed ? "Hide takes" : "Reveal takes";
+  updateCount();
+}
+function updateCount() {
+  let n = 0;
+  let total = 0;
+  benches.forEach(b => { const k = b.takes.filter(t => ((state.ratings[b.p] || {})[t[0]] || {}).score != null).length; n += k; total += b.takes.length; b.progress.textContent = `${k} of ${b.takes.length} rated`; });
+  document.getElementById("count").textContent = `${n} of ${total} rated`;
+}
+function select(b, i) {
+  current = b;
+  if (i === b.active || i >= b.audios.length) return;
+  const old = b.audios[b.active], next = b.audios[i];
+  next.currentTime = old.currentTime;
+  if (b.playing) { next.play().catch(() => {}); old.pause(); }
+  b.active = i; b.rows.forEach((r, k) => r.classList.toggle("active", k === i));
+}
+function toggle(b) {
+  current = b;
+  const a = b.audios[b.active];
+  if (b.playing) { a.pause(); b.playing = false; b.playBtn.innerHTML = PLAY; return; }
+  benches.forEach(o => { if (o !== b && o.playing) toggle(o); });
+  a.play().catch(() => {}); b.playing = true; b.playBtn.innerHTML = PAUSE;
+}
+document.getElementById("reveal").onclick = () => { state.revealed = !state.revealed; save(); build(); };
+document.getElementById("copy").onclick = async () => {
+  const out = JSON.stringify({ bench: BENCH.name, blind_seed: state.seed, revealed_before_done: state.revealed, ratings: state.ratings, notes: state.notes });
+  const btn = document.getElementById("copy");
+  try { await navigator.clipboard.writeText(out); btn.textContent = "Copied"; }
+  catch (e) { prompt("Copy the ratings:", out); }
+  setTimeout(() => btn.textContent = "Copy ratings", 1500);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input.note")) return;
+  const b = current || benches[0]; if (!b) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(b); }
+  const n = parseInt(e.key, 10); if (n >= 0 && n <= 9) select(b, n);
+});
+(function frame() {
+  benches.forEach(b => {
+    const t = b.audios[b.active].currentTime || 0, pc = (t / DUR) * 100;
+    b.scrub.querySelector(".fill").style.width = pc + "%";
+    b.scrub.querySelector(".head").style.left = `calc(${pc}% - 1px)`;
+    b.scrub.setAttribute("aria-valuenow", t.toFixed(1)); b.time.textContent = fmt(t);
+  });
+  requestAnimationFrame(frame);
+})();
+build();
+</script>
+</body></html>
