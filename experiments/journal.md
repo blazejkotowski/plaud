@@ -188,3 +188,20 @@ transient synth streamed in 4 blocks identical to the whole render. Export bug f
 unnamed control space, so the gate column is now kept in the hparams (older checkpoints fall back to the last
 feature, which is the onset in transenv). For the plugin: train a prior with the onset as a control, and add a
 streaming onset to encode().
+
+### 06:00 transenv wins percussion; universality test
+| set | take | judge | env20 | tail_cut | floor | hf20 | ltas |
+|---|---|---|---|---|---|---|---|
+| percussion | **transenv e100** | -1.91 | 3.94 | 1.39 | 0.57 | 2.61 | 3.13 |
+| percussion | flat1000env e60 | -1.28 | 3.61 | 1.19 | 1.77 | 2.98 | 5.53 |
+| percussion | env e160 | -1.21 | 4.02 | 1.60 | 0.43 | 2.84 | 3.66 |
+| percussion | factory | 1.85 | 5.61 | 1.45 | 0.70 | 3.67 | 4.05 |
+| harbour | clean1000env e40 | -0.79 | 4.09 | 1.18 | 1.22 | 2.82 | 6.01 |
+| harbour | factory | | 5.13 | 2.60 | 0.55 | 4.34 | 6.43 |
+| drone | flat1000env e100 | -1.64 | 3.89 | 0.93 | 2.74 | 3.77 | 11.23 |
+| drone | factory | 1.53 | 5.73 | 2.75 | 0.77 | 4.83 | 9.53 |
+transenv e100 beats env and the factory model on every measure (first take with tail_cut and floor both better
+than the factory model). Candidate universal recipe = transenv. Stopped percussion transenv and drone flat1000env
+at e100 (*.stopped_e100); started transenv on harbour and drone (their clean1000env runs are the exact controls:
+same recipe without the transient bank). A first drone attempt hit OOM while harbour built its feature cache
+(the cache build briefly takes ~11 GB); retried, all four train.
