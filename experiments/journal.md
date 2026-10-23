@@ -112,3 +112,9 @@ power 0.3: -5.4 dB. Re-render of the factory models with power 0.3 (half16lin) l
 (e.g. harbour env20 5.03 vs 4.91 flat / 5.48 plain, floor 0.57 vs 0.64 / 0.29): the env20 gain and the floor rise
 scale together, no free lunch. The floor rise of flattened bands is partly the measure (a band without dips has a
 higher 10th percentile at the same level) and partly audible (syn250's "hiss/noise floor" tags): ears decide.
+
+### 03:00 harbour flat1000env e40
+env20 3.62 (factory 5.13), tail_cut 1.18 (2.60), floor 1.89 (0.55; rising from 1.43 at e20), ltas 10.3 (6.4).
+Long-term spectrum vs original, p00-p03: flat1000env is 6-9 dB too quiet from 250 Hz up (factory: 3-4 dB in the
+mids), with the floor too loud -> compressed dynamics, a form of mush. Watch e60-e100; if it doesn't close, the
+flattened bands need a training fix (level, or the floor), not just more epochs.
