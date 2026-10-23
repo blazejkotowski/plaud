@@ -253,3 +253,8 @@ bank. transenv's only remaining edge is ltas on percussion (3.52 vs 4.12): ears 
 Bench published (blind, 4 passages per set): factory, factory re-rendered (flat16lin), and the night's best runs.
 Runs still training past 09:00: percussion onsetenv (for a matched e100 against transenv e100), drone clean1000env;
 harbour/drone transenv have their verdict and can be stopped. ~/night_planc.sh restarts PLANC when all have ended.
+
+### Morning verdict (user, by ear)
+None of the takes is a meaningful improvement over the factory model. The judge measure (env20 + tail_cut + floor)
+ranked the night's runs well ahead of factory, so it does not transfer from the percussion ratings to these changes:
+a loss trained on a measure flattered it (EnvelopeLoss vs env20/tail_cut). Decision: back to factory settings.
