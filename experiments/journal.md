@@ -131,3 +131,9 @@ flattened bands need a training fix (level, or the floor), not just more epochs.
 Flattened bands: best envelopes and tails on every set, but floor and fine spectrum poor so far (consistent, not
 one run). transenv: transient synth used but quiet at e20 (-14 dB under the body in the 20 ms after onsets; +6 dB
 above its own average there, so the onset gate works).
+
+### 03:40 a suspect for the flattened floor: gain
+The bake normalises all bands by the loudest sample; flattened bands have lower peaks, so each comes out exactly
++5.1 dB louder per unit amplitude than a plain band. The decoder starts ~5 dB too loud and must learn a different
+level map. `match_plain_gain` normalises by the plain peak (0.00 dB vs plain); experiment flatg1000env ready for the
+second round if flat1000env's floor hasn't closed by e60.
