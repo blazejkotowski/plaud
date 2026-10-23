@@ -33,6 +33,7 @@ def main():
   ap.add_argument("--ckpt", required=True)
   ap.add_argument("--out", required=True)
   ap.add_argument("--n", type=int, default=8)
+  ap.add_argument("--flatten-power", type=float, default=1.0)
   ap.add_argument("--device", default="cuda", help="cpu keeps evaluation off a full GPU")
   ap.add_argument("--noise-bits", type=int, default=0, help="re-bake the synth's noise bands at 16 bits (same noise)")
   ap.add_argument("--interp", default="", help="'linear': ramp the band amplitudes between control frames")
@@ -53,7 +54,7 @@ def main():
         continue
       if args.noise_bits or args.flatten:
         old = nbs._filterbank
-        kw = dict(flatten_noise=True, flatten_iters=8, clean_stopband=True) if args.flatten else {}
+        kw = dict(flatten_noise=True, flatten_iters=8, clean_stopband=True, flatten_power=args.flatten_power) if args.flatten else {}
         new = FilterBank(n_filters=old._n_filters + 2, fs=old._fs, device=args.device, noise_bits=args.noise_bits or 8, **kw)
         scale = new.noisebands_scale.to(args.device)
         if args.flatten:

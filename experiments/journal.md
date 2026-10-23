@@ -105,3 +105,10 @@ harbour flat1000env e20: env20 3.88 vs factory 5.13, tail_cut 1.48 vs 2.60, floo
 Percussion e20 (judge = z-sum, lower better): flat1000env env20 4.27, tail_cut 1.31 (best of all takes), floor 2.39,
 ltas 6.35; syn500env 4.21 / 1.48 / 2.20 / 6.17; clean1000env 4.78 / 2.33 / 0.84 / 4.83 (~ env e20: the int16+ramp
 fix doesn't change learning). Flattened bands: best envelopes/tails early, floor and fine spectrum poor -> watch e40.
+
+### 02:50 partial flattening (flatten_power)
+Plain bands: envelope p10 -9.4 dB (deep random dips); fully flattened after 8 band-limiting passes: -2.8 dB;
+power 0.3: -5.4 dB. Re-render of the factory models with power 0.3 (half16lin) lands midway on every measure
+(e.g. harbour env20 5.03 vs 4.91 flat / 5.48 plain, floor 0.57 vs 0.64 / 0.29): the env20 gain and the floor rise
+scale together, no free lunch. The floor rise of flattened bands is partly the measure (a band without dips has a
+higher 10th percentile at the same level) and partly audible (syn250's "hiss/noise floor" tags): ears decide.

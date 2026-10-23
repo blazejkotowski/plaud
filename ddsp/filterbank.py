@@ -37,7 +37,8 @@ class FilterBank(nn.Module):
                flatten_noise: bool = False,
                flatten_iters: int = 0,
                clean_stopband: bool = False,
-               noise_bits: int = 8):
+               noise_bits: int = 8,
+               flatten_power: float = 1.0):
     super().__init__()
     self._n_filters = n_filters - 2 # lowpass and highpass filters are added in default at the limits of the spectrum
     self._stopband_attenuation = stopband_attenuation
@@ -50,6 +51,7 @@ class FilterBank(nn.Module):
     self._flatten_noise = flatten_noise
     self._flatten_iters = flatten_iters
     self._clean_stopband = clean_stopband
+    self._flatten_power = flatten_power
 
     self._boundaries = self._calculate_boundaries()
 
@@ -143,7 +145,8 @@ class FilterBank(nn.Module):
         if len(y) % 2 == 0: h[len(y) // 2] = 1
         for it in range(max(1, self._flatten_iters)):
           a = np.fft.ifft(np.fft.fft(y) * h)
-          y = np.real(a / np.maximum(np.abs(a), 1e-12)) * rms
+          y = np.real(a / np.maximum(np.abs(a), 1e-12) ** self._flatten_power)
+          y *= rms / max(np.sqrt(np.mean(y ** 2)), 1e-20)
           if self._flatten_iters > 0:
             Y = np.fft.rfft(y)
             y = np.fft.irfft(magH * np.exp(1j * np.angle(Y)), n=len(y))
