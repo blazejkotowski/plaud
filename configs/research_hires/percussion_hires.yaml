@@ -1,5 +1,6 @@
-# High-resolution percussion: factory recipe with a 512-sample loudness/centroid window, rf 64 and decoder stride 2.
-# Same 2 h wall-clock budget as percussion_base (the unchanged factory recipe), trained side by side.
+# High-resolution percussion, oracle style: factory recipe with control frames every 32 samples (0.67 ms), no decoder
+# stride, no latent smoothing, a 256-sample loudness/centroid window (shorter would ripple at a kick's pitch).
+# Same 2 h wall-clock budget, alone on the GPU, as the factory percussion synth (the baseline).
 # percussion_nosilence -- Percussion rendered from CC0 VCSL samples (drum kit, hand percussion, metal/junk) with
 # generated grooves, through the field chain (tape, band limit, noise floor, crackle). cli/render_percussion.py.
 # Silence regularisation OFF (A/B baseline). ~75 min, 48 kHz mono, CC0 only.
@@ -24,7 +25,7 @@ data:
         prob: 0.1
 
 model:
-  resampling_factor: 64   # factory 128; a control frame every 1.3 ms
+  resampling_factor: 32   # factory 128
   control_space:
     - name: loudness
       dim: 1
@@ -34,8 +35,8 @@ model:
         feature_fn_name: rms
         smoothing_kernel_size: 1
         postprocess: true
-        frame_length: 512   # factory 2048 / 512: a 43 ms window
-        hop_length: 128
+        frame_length: 256   # factory 2048 / 512: a 43 ms window
+        hop_length: 32
     - name: centroid
       dim: 1
       source: feature
@@ -44,8 +45,8 @@ model:
         feature_fn_name: spectral_centroid
         smoothing_kernel_size: 1
         postprocess: true
-        frame_length: 512   # factory 2048 / 512: a 43 ms window
-        hop_length: 128
+        frame_length: 256   # factory 2048 / 512: a 43 ms window
+        hop_length: 32
     - name: latents
       dim: 2
       source: latent
@@ -53,9 +54,9 @@ model:
     - type: BendableNoiseBandSynth
       params:
         n_filters: 1000
-  latent_smoothing_kernel: 65   # factory 129 frames at rf 128 (344 ms); same time span at rf 64
+  latent_smoothing_kernel: 1   # factory 129 frames (344 ms)
   decoder_gru_layers: 2
-  decoder_temporal_stride: 2   # factory 4: decoder output every 2.7 ms (factory 10.7 ms)
+  decoder_temporal_stride: 1   # factory 4 (a decoder output every 10.7 ms)
   learning_rate: 1e-4
   plateau_patience: 15000
   capacity: 24

@@ -268,3 +268,6 @@ recipe unchanged. Both from scratch, side by side, 2 h wall clock each (the fact
 09:40: fresh baseline stopped (at e20). The shipped factory synth trained alone on the GPU for 2 h (10-20
 03:21-05:19, no overlapping run), so it is the equal-time baseline; hr_percussion_hires now has the GPU to itself
 (it shared it for its first ~25 min).
+09:35: restarted as oracle-style high-res (user): rf 32 (0.67 ms), decoder stride 1, latent smoothing 1, feature
+window 256 / hop 32 (shorter would ripple at a kick's pitch). The rf 64 run (stopped at ~e10) is parked as
+hr_percussion_hires_rf64. The encoder's mel analysis is unchanged (torchaudio default 400 / hop 200 samples).

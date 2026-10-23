@@ -1,5 +1,5 @@
 #!/bin/zsh
-# High-resolution vs factory-recipe percussion, same 2 h wall-clock budget, trained side by side (maria).
+# High-resolution percussion, 2 h wall clock alone on the GPU, as the factory synth it is compared with (maria).
 # PLANC is stopped while they train and restarted after; then passage reconstructions of every checkpoint (CPU).
 #   nohup experiments/hires/run.sh > ~/hires.log 2>&1 &
 cd /home/btadeusz/code/plaud
@@ -22,16 +22,12 @@ release() {
 trap 'release; exit 1' INT TERM
 hold
 
-for v in base hires; do
-  echo "$(date) train hr_percussion_$v"
-  SYNTH_NO_PBAR=1 $PY -m cli.train_multiple configs/research_hires --configs percussion_$v --stages synth \
-      --report-name train_report_hr_percussion_$v.txt > ~/hires_$v.log 2>&1 &
-  sleep 300   # one feature-cache build at a time
-done
-wait
+echo "$(date) train hr_percussion_hires"
+SYNTH_NO_PBAR=1 $PY -m cli.train_multiple configs/research_hires --configs percussion_hires --stages synth \
+    --report-name train_report_hr_percussion_hires.txt > ~/hires_hires.log 2>&1
 release
 
-for v in base hires; do
+for v in hires; do
   d=training/research/synth/hr_percussion_$v
   for c in $d/e*.ckpt(N) $d/last.ckpt; do
     e=$(basename $c .ckpt); [ $e = last ] && e=last || e=e$(( ${e#e} + 1 ))
