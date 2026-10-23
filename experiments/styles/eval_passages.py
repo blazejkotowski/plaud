@@ -33,6 +33,7 @@ def main():
   ap.add_argument("--ckpt", required=True)
   ap.add_argument("--out", required=True)
   ap.add_argument("--n", type=int, default=8)
+  ap.add_argument("--device", default="cuda", help="cpu keeps evaluation off a full GPU")
   ap.add_argument("--noise-bits", type=int, default=0, help="re-bake the synth's noise bands at 16 bits (same noise)")
   ap.add_argument("--interp", default="", help="'linear': ramp the band amplitudes between control frames")
   ap.add_argument("--flatten", action="store_true", help="re-bake the bands flattened (8 alternating passes, clean "
@@ -42,7 +43,7 @@ def main():
   cfg = OmegaConf.load(args.config)
   fs, rf = int(cfg.audio.fs), int(cfg.model.resampling_factor)
   cs = build_control_space(cfg.model.control_space)
-  model = DDSP.load_from_checkpoint(args.ckpt, control_space=cs, map_location="cuda", weights_only=False).cuda().eval()
+  model = DDSP.load_from_checkpoint(args.ckpt, control_space=cs, map_location=args.device, weights_only=False, device=args.device).to(args.device).eval()
   if args.noise_bits or args.interp or args.flatten:
     from ddsp.filterbank import FilterBank
     from ddsp.synths.synths import NoiseBandSynth
@@ -53,12 +54,12 @@ def main():
       if args.noise_bits or args.flatten:
         old = nbs._filterbank
         kw = dict(flatten_noise=True, flatten_iters=8, clean_stopband=True) if args.flatten else {}
-        new = FilterBank(n_filters=old._n_filters + 2, fs=old._fs, device="cuda", noise_bits=args.noise_bits or 8, **kw)
-        scale = new.noisebands_scale.cuda()
+        new = FilterBank(n_filters=old._n_filters + 2, fs=old._fs, device=args.device, noise_bits=args.noise_bits or 8, **kw)
+        scale = new.noisebands_scale.to(args.device)
         if args.flatten:
-          rms = lambda fb: (fb.noisebands.float().cuda() * fb.noisebands_scale.cuda()[:, None]).pow(2).mean(1).sqrt()
+          rms = lambda fb: (fb.noisebands.float().to(args.device) * fb.noisebands_scale.to(args.device)[:, None]).pow(2).mean(1).sqrt()
           scale = scale * rms(old) / rms(new).clamp_min(1e-12)
-        nbs._filterbank.noisebands, nbs._filterbank.noisebands_scale = new.noisebands.cuda(), scale
+        nbs._filterbank.noisebands, nbs._filterbank.noisebands_scale = new.noisebands.to(args.device), scale
       if args.interp == "linear":
         def fwd(amplitudes, *a, _nbs=nbs, **k):
           rf = int(_nbs._resampling_factor); T = amplitudes.shape[-1] * rf
@@ -73,7 +74,8 @@ def main():
   if model.encoder is not None:
     model.encoder.reparametrize = lambda mean, scale: (mean, torch.tensor(0.0, device=mean.device))
   data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=int(fs * float(cfg.audio.chunk_duration_s)),
-                             sampling_rate=fs, resampling_factor=rf, control_space=cs, n_channels=int(cfg.audio.n_channels))
+                             sampling_rate=fs, resampling_factor=rf, control_space=cs, n_channels=int(cfg.audio.n_channels),
+                             device=args.device)
   files = glob.glob(os.path.join(cfg.data.dataset_path, "**", "*.wav"), recursive=True)
   starts = np.cumsum([0] + list(data.file_lengths()))
   file_start = {os.path.realpath(f): int(s) for f, s in zip(files, starts)}
@@ -93,10 +95,11 @@ def main():
     got = data._audio[:, off:off + n].cpu().numpy()
     assert np.abs(got.mean(0) - ref.T.mean(0)).max() < 1e-3, f"passage {i} not at its offset"
     a, f = chunks(data, off, 1, n, rf)
+    a, f = a.to(args.device), f.to(args.device)
     style = None
     if styles is not None:
       t = math.ceil(n / rf)
-      style = torch.as_tensor(styles(off + np.arange(t) * rf), device="cuda")[None]
+      style = torch.as_tensor(styles(off + np.arange(t) * rf), device=args.device)[None]
     with torch.no_grad():
       rec, _ = model._autoencode(a, f, style)
     rec = rec.reshape(a.shape[1], -1)[:, :n]
