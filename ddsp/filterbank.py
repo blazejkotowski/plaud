@@ -38,7 +38,8 @@ class FilterBank(nn.Module):
                flatten_iters: int = 0,
                clean_stopband: bool = False,
                noise_bits: int = 8,
-               flatten_power: float = 1.0):
+               flatten_power: float = 1.0,
+               match_plain_gain: bool = False):
     super().__init__()
     self._n_filters = n_filters - 2 # lowpass and highpass filters are added in default at the limits of the spectrum
     self._stopband_attenuation = stopband_attenuation
@@ -52,6 +53,7 @@ class FilterBank(nn.Module):
     self._flatten_iters = flatten_iters
     self._clean_stopband = clean_stopband
     self._flatten_power = flatten_power
+    self._match_plain_gain = match_plain_gain
 
     self._boundaries = self._calculate_boundaries()
 
@@ -114,6 +116,7 @@ class FilterBank(nn.Module):
 
     np.random.seed(666) # deterministic seed
 
+    plain_peak = 0.0
     for h in self._filters:
       # pad h with the zeros from left
       h = np.pad(h, (0, n_signal-len(h)))
@@ -137,6 +140,7 @@ class FilterBank(nn.Module):
 
       # inverse fft to get the time domain signal
       y = np.fft.irfft(bigY)
+      plain_peak = max(plain_peak, float(np.max(np.abs(y))))
       if self._flatten_noise:
         # constant envelope: the analytic signal's phase only (circular, so the band stays loopable); with
         # flatten_iters, alternate with the band's magnitude response and end on it
@@ -157,6 +161,8 @@ class FilterBank(nn.Module):
 
     # normalize the amplitude
     max_sample = np.max([np.max(np.abs(y)) for y in noisebands])
+    if self._flatten_noise and self._match_plain_gain:
+      max_sample = plain_peak
     noisebands = [y/max_sample for y in noisebands]
 
     return noisebands

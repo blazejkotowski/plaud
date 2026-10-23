@@ -265,7 +265,8 @@ class NoiseBandSynth(BaseSynth):
 
   def __init__(self, n_filters: int = 2048, fs: int = 44100, resampling_factor: int = 32, device: str = 'cuda',
                flatten_noise: bool = False,
-               flatten_iters: int = 0, clean_stopband: bool = False, noise_bits: int = 8, ramp: bool = False):
+               flatten_iters: int = 0, clean_stopband: bool = False, noise_bits: int = 8, ramp: bool = False,
+               match_plain_gain: bool = False):
     super().__init__()
     self._resampling_factor = resampling_factor
     self._device = device
@@ -281,6 +282,7 @@ class NoiseBandSynth(BaseSynth):
       flatten_iters=flatten_iters,
       clean_stopband=clean_stopband,
       noise_bits=noise_bits,
+      match_plain_gain=match_plain_gain,
     )
 
     # Shift of the noisebands between inferences, to maintain continuity
@@ -430,7 +432,8 @@ class BendableNoiseBandSynth(BaseSynth):
                device: str = 'cuda',
                streaming: bool = False,
                flatten_noise: bool = False,
-               flatten_iters: int = 0, clean_stopband: bool = False, noise_bits: int = 8, ramp: bool = False):
+               flatten_iters: int = 0, clean_stopband: bool = False, noise_bits: int = 8, ramp: bool = False,
+               match_plain_gain: bool = False):
     super().__init__()
 
     print(f"Initializing BendableNoiseBandSynth with resampling_factor {resampling_factor}...")
@@ -448,6 +451,7 @@ class BendableNoiseBandSynth(BaseSynth):
       clean_stopband=clean_stopband,
       noise_bits=noise_bits,
       ramp=ramp,
+      match_plain_gain=match_plain_gain,
     )
 
     boundaries = self._noiseband_synth._filterbank._boundaries
