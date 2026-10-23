@@ -205,3 +205,10 @@ than the factory model). Candidate universal recipe = transenv. Stopped percussi
 at e100 (*.stopped_e100); started transenv on harbour and drone (their clean1000env runs are the exact controls:
 same recipe without the transient bank). A first drone attempt hit OOM while harbour built its feature cache
 (the cache build briefly takes ~11 GB); retried, all four train.
+
+### 06:20 is it the bank or the feature?
+transenv's transient bank got relatively quieter with training: -11 dB under the body synth in the 20 ms after
+onsets at e20, -14 dB at e100 (4 passages). The win may come mostly from the onset feature as a decoder input (a
+2.7 ms timing control next to the 43 ms loudness) rather than from the extra synth. Ablation `onsetenv` (transenv
+without the bank and gate) queued on percussion: ~/swap_onset.sh stops harbour clean1000env at e60 (enough for a
+matched-epoch comparison with harbour transenv) and starts onsetenv in its slot.
