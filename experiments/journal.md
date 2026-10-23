@@ -258,3 +258,10 @@ harbour/drone transenv have their verdict and can be stopped. ~/night_planc.sh r
 None of the takes is a meaningful improvement over the factory model. The judge measure (env20 + tail_cut + floor)
 ranked the night's runs well ahead of factory, so it does not transfer from the percussion ratings to these changes:
 a loss trained on a measure flattered it (EnvelopeLoss vs env20/tail_cut). Decision: back to factory settings.
+
+### 09:10 high-resolution run (user request)
+The factory controls change every 10.7 ms (rf 128, decoder stride 4) and come from a loudness feature over a 43 ms
+window (librosa rms 2048/512): a likely cause of the soft attacks. hr_percussion_hires: 512/128 feature window, rf 64,
+decoder stride 2 (a decoder output every 2.7 ms), latent smoothing kept at 344 ms. hr_percussion_base: the factory
+recipe unchanged. Both from scratch, side by side, 2 h wall clock each (the factory synth's own training time,
+03:21-05:19 on 10-20). experiments/hires/run.sh; results in experiments/styles/results/percussion/hr_*.

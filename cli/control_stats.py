@@ -66,7 +66,7 @@ def compute_control_stats(cfg, verify: bool = True) -> Dict[str, Any]:
       raise RuntimeError(f"control '{name}': only LibrosaFeatureExtractor is supported, got {type(extractor).__name__}")
     if not extractor._postprocess:
       print(f"note: control '{name}' has postprocess=false, but training normalises it anyway")
-    frames = torch.tensor(extractor._feature_fn(y=mono.numpy(), center=False), dtype=torch.float32)
+    frames = torch.tensor(extractor._feature_fn(y=mono.numpy(), center=False, **extractor._fn_kwargs), dtype=torch.float32)
     if frames.ndim == 1:
       frames = frames.unsqueeze(0)
     if frames.shape[0] != 1:
@@ -78,7 +78,7 @@ def compute_control_stats(cfg, verify: bool = True) -> Dict[str, Any]:
     entry = {
       "name": name,
       "function": extractor._feature_fn.__name__,
-      "librosa_defaults": _defaults(extractor._feature_fn),
+      "librosa_defaults": {**_defaults(extractor._feature_fn), **extractor._fn_kwargs},
       "center": False,
       "low_percentile": LOW_PERCENTILE, "high_percentile": HIGH_PERCENTILE,
       "lo": lo, "hi": hi,

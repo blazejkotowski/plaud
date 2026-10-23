@@ -16,11 +16,13 @@ class LibrosaFeatureExtractor(BaseExtractor):
   FN_SPECTRAL_ROLLOFF = 'spectral_rolloff'
   FN_SPECTRAL_BANDWIDTH = 'spectral_bandwidth'
 
-  def __init__(self, feature_fn_name: str, smoothing_kernel_size: int = 257, postprocess: bool = False,  *args, **kwargs):
+  def __init__(self, feature_fn_name: str, smoothing_kernel_size: int = 257, postprocess: bool = False,
+               frame_length: int = None, hop_length: int = None, *args, **kwargs):
     """
     Args:
       - feature_fn_name: str, the name of the librosa feature extraction function to use
       - args: additional arguments for the base extractor
+      - frame_length / hop_length: int, analysis window and hop in samples (librosa's defaults when None: 2048 / 512)
       - postprocess: bool, whether to apply postprocessing:
         > clamping between .05 and .95 percentiles,
         > normalization between [0, 1]
@@ -31,6 +33,11 @@ class LibrosaFeatureExtractor(BaseExtractor):
     self._feature_fn = getattr(librosa.feature, feature_fn_name)
     self._smoothing_kernel_size = smoothing_kernel_size
     self._postprocess = postprocess
+    self._fn_kwargs = {}
+    if frame_length is not None:
+      self._fn_kwargs['n_fft' if feature_fn_name != self.FN_LOUDNESS else 'frame_length'] = int(frame_length)
+    if hop_length is not None:
+      self._fn_kwargs['hop_length'] = int(hop_length)
 
 
   def _calculate(self, audio: torch.Tensor, *args) -> torch.Tensor:
@@ -52,7 +59,7 @@ class LibrosaFeatureExtractor(BaseExtractor):
     feats = []
     for i in range(x.shape[0]):
       xi = x[i].detach().cpu().numpy()
-      fi = self._feature_fn(y=xi, center=False)
+      fi = self._feature_fn(y=xi, center=False, **self._fn_kwargs)
       # fi shape usually [C, frames] or [1, frames]
       # Force CPU: this one-time cache-build upsamples features to the FULL audio length, which for
       # long concatenated files (e.g. hours of VCTK = ~700M samples) OOMs the GPU under train.py's

@@ -200,6 +200,7 @@ def main(cfg: DictConfig) -> None:
   synth_trainer = L.Trainer(
     callbacks=callbacks,
     max_epochs=int(cfg.trainer.max_epochs),
+    max_time=getattr(cfg.trainer, 'max_time', None),   # optional wall-clock limit "DD:HH:MM:SS"
     log_every_n_steps=int(cfg.trainer.log_every_n_steps),
     logger=tb_logger,
     enable_progress_bar=(os.environ.get('SYNTH_NO_PBAR', '0') != '1'),
