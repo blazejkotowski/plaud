@@ -232,3 +232,24 @@ in quiet frames, so their floor score is again mostly missing within-band dips, 
 drone model: +9.6 dB above 16 kHz in quiet frames, +16 dB in loud frames (the int8/zipper hiss); new runs fix it,
 slightly dark at the very top (-3 to -6 dB). The floor measure overstates the new runs' floor on tonal sets: the
 ratings set (percussion) didn't contain this case. Ears decide.
+
+### 08:15 last evaluations: bank or feature, answered
+| set | take | judge | env20 | tail_cut | floor | hf20 | ltas |
+|---|---|---|---|---|---|---|---|
+| percussion | onsetenv e20 | 1.46 | 4.59 | 1.83 | 1.30 | 3.87 | 4.44 |
+| percussion | transenv e20 | 1.60 | 4.80 | 1.62 | 1.79 | 4.09 | 3.84 |
+| percussion | onsetenv e40 | -0.28 | 4.32 | 1.58 | 0.84 | 3.30 | 4.12 |
+| percussion | transenv e40 | 0.04 | 4.31 | 1.64 | 1.06 | 3.16 | 3.52 |
+| percussion | env e40 | 0.52 | 4.39 | 1.94 | 0.63 | 3.37 | 4.30 |
+| harbour | clean1000env e40 | -0.76 | 4.09 | 1.18 | 1.22 | 2.82 | 6.01 |
+| harbour | transenv e40 | -0.42 | 4.12 | 1.19 | 1.35 | 3.21 | 5.34 |
+| drone | clean1000env e40 | -0.56 | 4.72 | 0.94 | 2.99 | 4.71 | 10.17 |
+| drone | transenv e40 | -0.01 | 4.81 | 1.17 | 3.04 | 4.95 | 10.47 |
+| drone | clean1000env e60 | -0.84 | 4.56 | 1.17 | 2.51 | 4.13 | 9.69 |
+At matched epochs the onset feature alone (onsetenv) is at least as good as onset feature + transient bank
+(transenv) on percussion, and both beat the envelope-loss-only run (env) at e40. On harbour and drone the transient
+bank costs a little (judge +0.3 / +0.55 at e40) with no gain. Verdict: keep the onset feature, drop the transient
+bank. transenv's only remaining edge is ltas on percussion (3.52 vs 4.12): ears decide on the bench.
+Bench published (blind, 4 passages per set): factory, factory re-rendered (flat16lin), and the night's best runs.
+Runs still training past 09:00: percussion onsetenv (for a matched e100 against transenv e100), drone clean1000env;
+harbour/drone transenv have their verdict and can be stopped. ~/night_planc.sh restarts PLANC when all have ended.

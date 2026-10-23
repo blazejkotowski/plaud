@@ -15,7 +15,7 @@ FIX = os.path.join(ROOT, "experiments/transients/fix")
 PASSAGES = ["p00", "p01", "p02", "p03"]
 RUNS = {
   "percussion": [("env", "Envelope loss", "1000 plain bands"), ("transenv", "Envelope loss + transient synth", ""),
-                 ("flat1000env", "Envelope loss, flattened bands", "")],
+                 ("onsetenv", "Envelope loss + onset feature", "no transient synth"), ("flat1000env", "Envelope loss, flattened bands", "")],
   "harbour": [("clean1000env", "Envelope loss", "1000 plain bands, 16-bit, ramps"),
               ("transenv", "Envelope loss + transient synth", ""),
               ("flat1000env", "Envelope loss, flattened bands", "")],
