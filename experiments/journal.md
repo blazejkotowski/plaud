@@ -95,3 +95,10 @@ percussion: transenv, clean1000env (its control), syn500env, flat1000env; harbou
 `cli/export.py --rebake_noise flat16lin|int16lin` (ddsp/synths/rebake.py): re-bakes a trained model's bands
 (RMS-matched) and turns on ramps. Factory percussion exported to scratch with flat16lin: works, streams seamlessly
 (block-boundary jumps = normal sample steps), 332 MB vs 200 MB (int16 1000 bands). Factory files untouched.
+
+### 02:30 GPU limit: four runs
+Each run takes ~5 GB, so the GPU holds four; transenv and the drone run hit out-of-memory. Stopped percussion
+clean1000env and syn500env at e20 (folders *.stopped_e20) for transenv (attacks, the top complaint) and drone
+flat1000env (universality). Now: percussion flat1000env + transenv, harbour + drone flat1000env.
+Evaluation moved to CPU (`eval_passages.py --device cpu`) so it can't push a training run over.
+harbour flat1000env e20: env20 3.88 vs factory 5.13, tail_cut 1.48 vs 2.60, floor 1.43 vs 0.55, ltas 12.8 vs 6.4.
