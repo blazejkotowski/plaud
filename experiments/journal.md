@@ -162,3 +162,20 @@ So the flattened runs are NOT quieter overall (the 03:00 note was wrong: mean dB
 fine-structure mismatch) and their quiet moments are not louder. Their floor score comes from bands that no longer
 dip within themselves (the 10th percentile of each 20 ms band level), their ltas from less peaky fine spectra.
 Both may or may not be audible -> the bench must include a flattened take. flatg1000env still tests the gain.
+
+### 05:30 checkpoints
+| set | take | judge | env20 | tail_cut | floor | ltas |
+|---|---|---|---|---|---|---|
+| percussion | flat1000env e60 | -1.50 | 3.61 | 1.19 | 1.77 | 5.53 |
+| percussion | env e160 | -1.35 | 4.02 | 1.60 | 0.43 | 3.66 |
+| percussion | transenv e60 | -0.62 | 4.13 | 1.60 | 1.08 | 3.38 |
+| percussion | flatg1000env e20 | 1.03 | 4.25 | 1.52 | 2.30 | 7.10 |
+| percussion | factory | 1.70 | 5.61 | 1.45 | 0.70 | 4.05 |
+| harbour | flat1000env e60 | -0.94 | 3.53 | 0.93 | 2.19 | 9.34 |
+| harbour | clean1000env e20 | -0.11 | 4.34 | 1.47 | 1.00 | 7.91 |
+| harbour | factory | 1.96 | 5.13 | 2.60 | 0.55 | 6.43 |
+| drone | flat1000env e60 | -1.07 | 4.37 | 1.14 | 2.93 | 12.10 |
+| drone | factory | 1.24 | 5.73 | 2.75 | 0.77 | 9.53 |
+flatg1000env e20 ~ flat1000env e20: the gain was not the floor's cause (consistent with 04:30). Stopped
+(*.stopped_e20); slot -> drone clean1000env, so the safe recipe (plain bands + EnvelopeLoss + int16 + ramps) is
+tested on all three sets. Runs: percussion transenv, drone flat1000env, harbour + drone clean1000env.
