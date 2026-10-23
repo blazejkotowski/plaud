@@ -285,7 +285,8 @@ class DDSP(L.LightningModule):
       streaming=streaming,
       gate_feature=gate_index,
       gate_start=sum(s.n_params for s in list(self.synths)[:transient_synth]) if transient_synth >= 0 else 0,
-      gate_count=self.synths[transient_synth].n_params if transient_synth >= 0 else 0,
+      # a synth may gate only its first params (ClickSynth: the amplitude, not position and colour)
+      gate_count=int(getattr(self.synths[transient_synth], 'gated_params', self.synths[transient_synth].n_params)) if transient_synth >= 0 else 0,
     )
     if transient_gate:
       assert transient_synth >= 0 and self.decoder.gate_feature >= 0, f"transient gate '{transient_gate}' needs a feature and a synth"

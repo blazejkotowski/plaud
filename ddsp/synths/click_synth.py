@@ -20,6 +20,8 @@ class ClickSynth(BaseSynth):
     - n_env: int, spectral envelope bands, spaced logarithmically over the DCT coefficients
     - gain: float, output scale (the decoder's outputs are in (0, 2])
   Params per control frame, averaged over each click frame: amplitude, position, n_env envelope values.
+  With model.transient_gate (an onset feature) only the amplitude is gated (`gated_params`): ungated, the decoder
+  silences the clicks early in training (a click in every frame is a buzz) and they never come back.
   """
 
   def __init__(self, frame: int = 256, n_env: int = 16, gain: float = 0.25, fs: int = 44100,
@@ -29,6 +31,7 @@ class ClickSynth(BaseSynth):
     self._frame = int(frame)
     self._n_env = int(n_env)
     self._gain = float(gain)
+    self.gated_params = 1
     N = self._frame
     k = torch.arange(N, dtype=torch.float32)
     # orthonormal DCT-II basis weights: c_0 = sqrt(1/N), c_k = sqrt(2/N)

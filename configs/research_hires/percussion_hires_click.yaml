@@ -58,6 +58,8 @@ model:
       params:
         frame: 256
         n_env: 16
+  transient_gate: onset   # the onset feature gates the click amplitude
+  transient_synth: 1
   latent_smoothing_kernel: 1   # factory 129 frames (344 ms)
   decoder_gru_layers: 2
   decoder_temporal_stride: 1   # factory 4 (a decoder output every 10.7 ms)
