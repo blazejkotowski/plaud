@@ -352,3 +352,10 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   percussion_stft_sharp_eps (locked, eps 1e-7) stopped at start: replaced by percussion_stft_hybrid (sharp features,
   eps 1e-7, hybrid phase in training too), 03:27-05:27. Coherence knob gain: exact sin(pi a)/(pi a) model, level
   within ~1 dB over the knob.
+- 03:45: percussion_stft_hybrid e20 (hybrid in training, eps 1e-7): attack 1.14, tail_cut 3.54, env20 5.09, hf20 4.75
+  -- behind percussion_stft_sharp e20 played back hybrid (1.16 / 1.77 / 4.61 / 3.26). Sharp e60 + hybrid playback:
+  attack 0.26, tail_cut 0.81, tail_long 0.22, env20 3.85, hf20 1.68, floor 0.15, ltas 2.15 -- every percussion target
+  met at e60 (factory e160: 5.03 / 1.23 / 5.37 / 5.52 / 3.52 / 0.25 / 3.86).
+- Export with `--synth_set _phase_mode=3` (hybrid playback on the locked-trained model): streams, ~27 ms in->out,
+  encode 1.2% + decode 4.0% of real time at 2048-sample buffers. Streamed p01: attack 1.10, tail_cut 0.92, env20 3.98
+  (offline 0.34 / 0.70 / 3.77; factory offline 2.77 / 1.54 / 5.59).
