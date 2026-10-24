@@ -1,0 +1,177 @@
+# Phasiness short test: as _ftc plus the adversarial loss (gen/fm 0.1 as in sharp_adv10lr; fresh discriminator
+# from e213, generator from e218), against the over-smoothed magnitudes. 2026-10-24.
+experiment:
+  name: stft_drone_sampled_stft_sharp2048_adv
+  training_dir: training/research
+audio:
+  fs: 48000
+  chunk_duration_s: 2.0
+  n_channels: 1
+data:
+  dataset_path: /mnt/mariadata/datasets/factory/drone_sampled/audio
+  augmentations:
+  - type: RandomMute
+    params:
+      prob: 0.1
+model:
+  resampling_factor: 256
+  control_space:
+  - name: loudness
+    dim: 1
+    source: feature
+    extractor: LibrosaFeatureExtractor
+    params:
+      feature_fn_name: rms
+      smoothing_kernel_size: 1
+      postprocess: true
+      frame_length: 1024
+      hop_length: 256
+  - name: centroid
+    dim: 1
+    source: feature
+    extractor: LibrosaFeatureExtractor
+    params:
+      feature_fn_name: spectral_centroid
+      smoothing_kernel_size: 1
+      postprocess: true
+      frame_length: 1024
+      hop_length: 256
+  - name: latents
+    dim: 2
+    source: latent
+  synths:
+  - type: StftSynth
+    params:
+      n_fft: 2048
+      phase: locked
+      mag_loss_weight: 1.0
+      mag_eps: 1.0e-05
+  latent_smoothing_kernel: 1
+  decoder_gru_layers: 2
+  decoder_temporal_stride: 1
+  learning_rate: 1e-4
+  plateau_patience: 15000
+  capacity: 24
+  beta:
+    target: 0.001
+    start_epoch: 30
+    end_epoch: 50
+  grad_clip: 1.0
+losses:
+- type: MRSTFT
+  weight: 1.0
+  params:
+    fft_sizes:
+    - 2053
+    - 1021
+    - 509
+    - 257
+    - 129
+    - 65
+    - 33
+adversarial:
+  enabled: true
+  weights:
+    gen: 0.1
+    disc: 0.01
+    fm: 0.1
+  disc_update_every: 2
+  schedule:
+    g_start_epoch: 218
+    d_start_epoch: 213
+trainer:
+  batch_size: 6
+  max_epochs: 10000
+  log_every_n_steps: 10
+  force_restart: false
+  max_time: 00:02:45:00
+  save_every_n_epochs: 10
+prior:
+  enabled: true
+  discrete:
+    enabled: true
+    compressor_ckpt: null
+    cond_envelope: false
+    cond_smooth_frames: 64
+    cfg_dropout: 0.15
+    cond_dropout: 0.5
+    joint_codebooks: true
+    terr_rich: true
+    terr_by_track: false
+    num_territories: 12
+    style_dim: 64
+    style_dropout: 0.2
+    style_aux_weight: 0.3
+    context_dropout: 0.0
+    ss_prob: 0.3
+    ss_iters: 3
+    ss_anneal_steps: 4000
+    ss_temperature: 1.0
+  model:
+    embedding_dim: 64
+    nhead: 8
+    num_layers: 4
+    dim_feedforward: 1024
+    dropout: 0.1
+    max_len: 512
+  dataset:
+    stride_factor: 0.004
+    respect_boundaries: true
+    in_memory: true
+  training:
+    batch_size: 64
+    max_epochs: 10000
+    max_steps: 20000
+    num_workers: 4
+    lr: 5e-4
+    force_restart: false
+    val_fraction: 0.05
+    split_strategy: blocked_random
+    split_gap: null
+    split_seed: 0
+compressor:
+  force_restart: true
+  hidden_dim: 64
+  compressed_dim: 64
+  strides:
+  - 4
+  - 4
+  - 2
+  - 2
+  stride_factor: 0.5
+  num_residual_layers: 2
+  kernel_size: 5
+  max_channels: 448
+  use_skip_connections: false
+  vq:
+    enabled: true
+    num_codebooks: 4
+    codebook_size: 256
+    beta: 0.25
+    loss_weight: 0.2
+  batch_size: 32
+  max_epochs: 250
+  learning_rate: 1e-4
+  num_workers: 0
+postnet:
+  enabled: false
+  model:
+    ch: 128
+    layers: 10
+    ch2: 96
+    layers2: 8
+    max_gain_db: 15.0
+    phase_cap: 1.57
+    la_f: 3
+  data:
+    chunk_s: 1.0
+    hop_s: 0.25
+  training:
+    max_steps: 36000
+    batch_size: 16
+    lr: 0.0003
+    bend_aug_p: 0.4
+    gain_slew_w: 0.5
+    ema: 0.999
+    val_fraction: 0.1
+    force_restart: false

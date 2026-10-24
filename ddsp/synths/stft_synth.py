@@ -43,7 +43,7 @@ class StftSynth(BaseSynth):
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
                rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3, median_gain: float = 1.0,
                peak_freq: int = 0,
-               mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat', fs: int = 48000, resampling_factor: int = 256,
+               mag_loss_weight: float = 1.0, tex_loss_weight: float = 0.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat', fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     assert n_fft % resampling_factor == 0, f"hop {resampling_factor} must divide n_fft {n_fft}"
@@ -67,6 +67,10 @@ class StftSynth(BaseSynth):
     self._lam = 0.25645 * float(self._n_fft) ** 2
     self._streaming = streaming
     self.mag_loss_weight = float(mag_loss_weight)
+    # texture: a log-magnitude L1 fits the mean of a bin's fluctuating magnitude, so the decoder plays a static,
+    # smoothed spectrum (heard as phasy on the drone). This matches each loud bin's mean frame-to-frame log-magnitude
+    # change to the target's: the amount of fluctuation, not its exact values (0 = off)
+    self.tex_loss_weight = float(tex_loss_weight)
     self._mag_eps = float(mag_eps)
     # 'log': each bin weighted by 1 / its frequency (from 50 Hz), so every octave counts the same (the bins below
     # 200 Hz are 4 of 513 but carry the kick and the rumble); 'flat': every bin the same
@@ -340,4 +344,13 @@ class StftSynth(BaseSynth):
     # otherwise divides by ~0, and the spike drives the decoder into silence, where its sigmoid has no gradient left
     floor = 1.0e-4 * math.sqrt(float(tgt.numel()))
     sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.sqrt(torch.linalg.norm(tgt * w.sqrt()) ** 2 + floor ** 2)
-    return self.mag_loss_weight * (log_l1 + sc)
+    loss = self.mag_loss_weight * (log_l1 + sc)
+    if self.tex_loss_weight > 0.0:
+      lp, lt = torch.log(mag + eps), torch.log(tgt + eps)
+      loud = (tgt > 3.0e-3 * tgt.amax(dim=1, keepdim=True))[..., 1:].float()      # within 50 dB of the frame max
+      n = loud.sum(-1).clamp(min=1.0)
+      fp = ((lp[..., 1:] - lp[..., :-1]).abs() * loud).sum(-1) / n                # [B, K]
+      ft = ((lt[..., 1:] - lt[..., :-1]).abs() * loud).sum(-1) / n
+      has = (loud.sum(-1) > 0).float()
+      loss = loss + self.tex_loss_weight * ((fp - ft).abs() * has * w[..., 0]).sum() / has.sum().clamp(min=1.0)
+    return loss

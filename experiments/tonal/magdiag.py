@@ -3,7 +3,7 @@
 import sys, numpy as np, torch, soundfile as sf
 sys.path.insert(0, ".")
 from ddsp.synths.stft_synth import StftSynth
-D = sys.argv[1] if len(sys.argv) > 1 else "experiments/stft/results/drone_sampled_stft_sharp2048/mags"   # an eval_passages --dump-mag dir
+D = sys.argv[1] if len(sys.argv) > 1 and __name__ == "__main__" else "experiments/stft/results/drone_sampled_stft_sharp2048/mags"   # an eval_passages --dump-mag dir
 syn = StftSynth(n_fft=2048, phase="hybrid", device="cpu")
 def stats(m):
   m = torch.from_numpy(m)[None].float(); s = torch.log(m + 1e-9); K = m.shape[1]
@@ -20,10 +20,15 @@ def stats(m):
   w2 = (m ** 2 * loud)[..., 1:-1]
   jit = float(torch.sqrt((d2.clamp(-30, 30) ** 2 * w2).sum() / w2.sum()))
   return hop, jit, float(pk.sum(1).float().mean())
-for p in ["p00", "p01", "p02", "p03"]:
-  y = np.load(f"{D}/{p}_mag.npy").reshape(1025, -1)
-  x, _ = sf.read(f"{D}/{p}_orig.wav", dtype="float32"); x = x if x.ndim == 1 else x.mean(1)
-  o = syn.analyse(torch.from_numpy(x)[None])[0].numpy()
-  T = min(o.shape[1], y.shape[1])
-  so, sy = stats(o[:, :T]), stats(y[:, :T])
-  print(f"{p}  orig hop {so[0]:.2f} jit {so[1]:5.2f} dB peaks {so[2]:4.0f}  |  decoder hop {sy[0]:.2f} jit {sy[1]:5.2f} dB peaks {sy[2]:4.0f}")
+def main():
+  for p in ["p00", "p01", "p02", "p03"]:
+    y = np.load(f"{D}/{p}_mag.npy").reshape(1025, -1)
+    x, _ = sf.read(f"{D}/{p}_orig.wav", dtype="float32"); x = x if x.ndim == 1 else x.mean(1)
+    o = syn.analyse(torch.from_numpy(x)[None])[0].numpy()
+    T = min(o.shape[1], y.shape[1])
+    so, sy = stats(o[:, :T]), stats(y[:, :T])
+    print(f"{p}  orig hop {so[0]:.2f} jit {so[1]:5.2f} dB peaks {so[2]:4.0f}  |  decoder hop {sy[0]:.2f} jit {sy[1]:5.2f} dB peaks {sy[2]:4.0f}")
+
+
+if __name__ == "__main__":
+  main()
