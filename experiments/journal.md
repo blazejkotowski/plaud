@@ -546,3 +546,35 @@ The user's verdict on the 1024-vs-2048 bench: 2048 is "significantly better but 
   So the pitch-drift diagnosis above is wrong. Next, the same decoder magnitudes played with the original's phase,
   random phase, hybrid 8/1 dB and fully locked, to split magnitudes from phase
   (https://claude.ai/code/artifact/28fd6ca0-1315-4de4-a5e8-d6a7210824b9).
+
+### 2026-10-24 evening: phasiness is in the magnitudes; first fixes (user away 19:40–22:10)
+
+- **User's ratings on the same decoder magnitudes under different phase:**
+  - Original's phase: "a bit better, still phasy".
+  - Random phase: noisy, unrecognisable.
+  - Hybrid: 8 dB is phasy but clearly better than 1 dB; fully locked is very phasy.
+  - The original's magnitudes through our phase are best.
+  - So the cause is in the magnitudes, and phase locking amplifies it.
+- **Decoder magnitudes are too smooth in time where it matters.** Frame-to-frame jitter (RMS of the 2nd difference of
+  log magnitude, loud bins) on passages 1 and 3 is about half the original's in every band (p00: 1.3 vs 2.4 dB). On
+  passages 2 and 4 the decoder already matches or exceeds the original. A fixed playback rule can't fit both.
+  `texture.py` on output audio doesn't separate the clips (phase artefacts add fluctuation back), so I'm using the
+  magnitude jitter (`magdiag.py`) instead.
+- **Probes for the ear** (`smooth_probe.py`, `reinject.py`):
+  - The original's magnitudes smoothed over 3 frames, which matches the decoder's jitter (1.48 dB), and over 5 frames.
+  - Decoder magnitudes plus 1.1 dB of one-pole (0.5) log-normal fluctuation, at the 2 dB and 8 dB thresholds.
+- **`StftSynth.tex_loss_weight`** (off by default): L1 between each loud bin's mean |Δt log magnitude|, prediction vs
+  target.
+- **Short tests, 45 min from 2048 e213, LR reset 1e-6 → 1e-4** (`queue_phasy.sh`). The table shows decoder jitter
+  p00/p01/p02 (orig 2.40/0.65/2.47), tonal20 at 2 dB for p00/p02, then env20, hf20 and floor:
+
+  | run | jitter | tonal20 | env20 | hf20 | floor |
+  |---|---|---|---|---|---|
+  | before (e213) | 1.32/0.86/1.61 | 4.20/4.77 | 3.06 | 3.15 | 0.97 |
+  | A control | 1.30/0.81/1.55 | 4.38/4.41 | 2.98 | 3.25 | 1.32 |
+  | B texture 1.0 | 2.73/1.26/2.33 | 5.91/5.71 | 3.42 | 4.52 | 0.91 |
+  | C adversarial 0.1 | 1.46/0.86/1.73 | 4.58/4.06 | 3.01 | 3.04 | 1.46 |
+
+  - Only B moves the jitter. It overshoots p00 and p01, and it costs tonal20 and hf20.
+  - I started weights 0.3 and 0.5 (`queue_phasy2.sh`, 21:20–22:05), scored by `after_phasy2.sh`.
+  - Listening page: https://claude.ai/code/artifact/28fd6ca0-1315-4de4-a5e8-d6a7210824b9
