@@ -94,8 +94,12 @@ limits its tonal detail as well as the model; 7.20 is a gain of 2 dB, not a near
 - **Next suspect:** the phase advance at partials. The frequency estimate from the magnitude slope (the Gaussian-window
   formula) is biased on the decoder's smooth peaks, so overlapping frames of a partial disagree slightly and beat at
   the frame rate.
-- **Fix to try:** a quadratic-interpolated peak frequency for tonal bins, or a decoder output for the fractional bin
-  offset. Listen to the drone set in the bench before judging.
+- **Tried at 08:15, `peak_freq=1`, off by default:** each peak advances at its parabola-interpolated frequency.
+  - Drone buzz: +1.9 → +0.9 dB (2–4 kHz), but +2.7 dB still at 6–10 kHz. Scores about equal (ltas 7.12).
+  - Percussion's 6–10 kHz buzz went from −0.9 to +1.1 dB.
+  - The originals already vary by about ±1 dB on this measure, so it's inconclusive and stays off.
+  - A decoder output for the fractional bin offset is the cleaner fix. Listen to the drone set in the bench before
+    judging whether it matters.
 
 Buzz is the envelope modulation at the 187.5 Hz frame rate, in dB against its neighbourhood, in the 2–4 kHz band;
 originals sit near 0.

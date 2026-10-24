@@ -42,6 +42,7 @@ class StftSynth(BaseSynth):
 
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
                rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3, median_gain: float = 1.0,
+               peak_freq: int = 0,
                mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat', fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
@@ -60,6 +61,9 @@ class StftSynth(BaseSynth):
     # a log-magnitude loss fits the median of a noisy bin's magnitude; random-phase bins should play its RMS: x1.201
     # for Rayleigh-distributed magnitudes (sqrt(1 / ln 2)). Applied to the random-phase bins only (1 = off).
     self._median_gain = float(median_gain)
+    # 1: a peak's phase advances at its parabola-interpolated frequency (log magnitude, as for Hann) instead of the
+    # Gaussian log-slope estimate, which is biased on the decoder's smooth peaks
+    self._peak_freq = int(peak_freq)
     self._lam = 0.25645 * float(self._n_fft) ** 2
     self._streaming = streaming
     self.mag_loss_weight = float(mag_loss_weight)
@@ -232,6 +236,15 @@ class StftSynth(BaseSynth):
         onset = F.max_pool1d(full, self._hold + 1, 1)[:, :, full.shape[2] - self._hold - T:]
       coherent = loud & ((onset > 0.5) | tonal)
       gain = torch.where(coherent, gain, gain * (self._incoherent_gain * self._median_gain))
+    if self._peak_freq == 1:
+      s_all_l = torch.cat([s_all[:, :1, :], s_all[:, :-1, :]], dim=1)
+      s_all_r = torch.cat([s_all[:, 1:, :], s_all[:, -1:, :]], dim=1)
+      den = s_all_l - 2.0 * s_all + s_all_r
+      delta = torch.where(den < -1.0e-6, 0.5 * (s_all_l - s_all_r) / den, torch.zeros_like(den)).clamp(-0.5, 0.5)
+      dtq = 2.0 * math.pi * (self._band_idx.view(1, -1, 1) + delta) / N
+      peak_all = torch.cat([is_peak[:, :, :1], is_peak], dim=2)
+      dt = torch.where(peak_all, dtq, dt)
+      D = hop * 0.5 * (dt[:, :, :-1] + dt[:, :, 1:])
     Cp = torch.gather(C, 1, peak)
     E = C - Cp
     noise = (torch.rand_like(mag) * 2.0 - 1.0) * math.pi

@@ -427,3 +427,6 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   Suspect: biased partial frequency from the Gaussian log-slope estimate on smooth decoder peaks.
 - 07:50 PLANC restarted (GPU idle; it resumed drone_ambient). Bench v2 with drone and the 512 take:
   https://claude.ai/code/artifact/b5086a71-6167-4dd3-b8ef-e58bc29e9f61. Report: experiments/stft_report_20261024.md.
+- 08:15 peak_freq=1 (peaks advance at the parabola-interpolated frequency; off by default): drone buzz +0.9 / +2.7 dB
+  (was +1.9 / +2.3), env20 3.63, ltas 7.12; percussion env20 3.71, buzz +0.6 / +1.1 (was +0.3 / -0.9). Inconclusive
+  against the measure's ~1 dB spread on originals; left off.
