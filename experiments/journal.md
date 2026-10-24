@@ -370,3 +370,14 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   StftSynth median_gain: random-phase bins x1.2011 (sqrt(1 / ln 2)); coherent bins untouched. e100 hybrid + median:
   attack 0.27, tail_cut 1.05, tail_long 0.20, env20 3.83, hf20 1.80, floor 0.18, ltas 2.11; weighted band bias -1.62 ->
   -0.67 dB. Playback setting from here: `_phase_mode=3,_median_gain=1.2011`.
+- 04:45 percussion_stft_sharp done (~145 epochs in 2 h beside another run; factory 160 alone). Hybrid + median
+  playback, p00-p03: e120 0.28 / 0.60 / 0.43 / 3.74 (attack / tail_cut / tail_long / env20); last: attack 0.27,
+  tail_cut 0.69, tail_long 0.34, env20 3.74, dyncorr 0.08, hf20 1.60, floor 0.42, ltas 1.92, buzz -0.3 dB, band bias
+  -0.19 dB. Factory e160: 5.03 / 1.23 / 5.37 / 5.52 / 0.14 / 3.52 / 0.25 / 3.86. All percussion targets met; floor is
+  the one measure where factory is better (0.25).
+- Export of the final percussion model (`--synth_set _phase_mode=3,_median_gain=1.2011`, FakePrior): streams at 1.2%
+  (encode) + 4.0% (decode) of real time, 1 CPU thread, 2048-sample buffers. Bends through the nn~ attributes:
+  spectral_stretch -0.415 -> centroid 4435 -> 3649 Hz; roll 0.1 -> 6688 Hz; limit 0.9 -> 3483 Hz; waveshaping
+  (coherence) 0.5 -> level within 0.1 dB. In->out delay 24-27 ms (theory 768 features + 512 synth = 26.7 ms; factory
+  38.7 ms by the same estimate). Streamed p01 at the best alignment: attack 0.36, env20 3.80 (offline 0.21 / 3.75); the
+  attack score moves ~0.7 per 1.3 ms of misalignment, so the earlier 'streamed attack worse' readings were alignment.
