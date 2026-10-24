@@ -450,3 +450,8 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   adversarial checkpoint (warm D), gen and fm weights 0.1 (x10): adv10 at G LR 1e-5, adv10lr at G LR 1e-4 (rewritten
   in the copied checkpoint's optimizer and plateau state). Same pre/post bench after.
   User: "just decide one ... learning rate should be fine to try" -> only adv10lr (weights 0.1, G LR 1e-4), 1 h.
+- 13:38 adv10lr done (epoch 240; ~13 min lost to the previous run.sh's parallel CPU evals at load 219, killed). Val
+  loss settled 1.08 -> 1.05 (pre-fine-tune 0.99). Hybrid scores vs epoch 121: tail_cut 0.62 (0.86), env20 3.54 (3.66),
+  hf20 3.19 (3.60), ltas 7.19 (7.20), but floor 1.03 (0.83) and tail_long 0.23 (0.09); buzz +1.7/+2.5 dB. The first
+  adversarial run had decayed to G LR 1e-6 at step ~59.9k and 1e-7 at ~74.9k (per-step plateau), hence "did nothing".
+  Bench v2 (pre vs adv10lr, fresh ratings key): https://claude.ai/code/artifact/c88c758d-4a1c-4d48-93f7-698bace7d97d
