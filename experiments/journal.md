@@ -430,3 +430,10 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
 - 08:15 peak_freq=1 (peaks advance at the parabola-interpolated frequency; off by default): drone buzz +0.9 / +2.7 dB
   (was +1.9 / +2.3), env20 3.63, ltas 7.12; percussion env20 3.71, buzz +0.6 / +1.1 (was +0.3 / -0.9). Inconclusive
   against the measure's ~1 dB spread on originals; left off.
+- Listening verdict (user, blind, seed 89517, not revealed early), mean score /100:
+  percussion 1024 88.0, 512 84.0, factory 57.5 (spectral 1024 first on all 4; 512 "dull highs" on p02);
+  harbour 61.3 vs 28.3 (won 4/4, but p01/p02 still tagged "mushy"; p00 86);
+  drone 52.3 vs 40.8 (won 3/4; lost p00 "wrong timbre", note: neither reconstructs the tonal part);
+  bent 59.5 vs 55.3 (won p00/p01 where factory clicked; lost p02/p03, untagged). bent/p00 note "take A has super
+  high frequency" = factory (A/B recovered from the seed). First bench where the ear agrees with aligned.py.
+  Weak spots: tonal drone content, harbour mush on 2 of 4 passages, bent p02/p03.

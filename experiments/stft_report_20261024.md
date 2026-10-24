@@ -177,6 +177,18 @@ Figures: `experiments/stft/fig_{percussion,harbour,drone}_p01.png` (spectrograms
 - **Comparisons slightly favour factory on compute:** factory trained alone; every spectral run shared the GPU with at
   least one other.
 
+## Listening verdict (user, blind bench)
+
+| set | spectral | factory | wins | notes |
+|---|---|---|---|---|
+| percussion | 88.0 (512: 84.0) | 57.5 | 4/4 | 512 "dull highs" on p02 |
+| harbour | 61.3 | 28.3 | 4/4 | p01, p02 still "mushy" |
+| drone_sampled | 52.3 | 40.8 | 3/4 | p00 "wrong timbre"; neither model gets the tonal part |
+| bent | 59.5 | 55.3 | 2/4 | factory clicks and HF junk on p00/p01; spectral lost p02/p03 |
+
+The ear agrees with the metrics on percussion and harbour. Drone is a smaller win and the tonal part is the open
+problem, consistent with the measured buzz.
+
 ## Recommendations
 
 1. **Listen to the bench first**, especially the drone set for the buzz. If it agrees with the numbers, make StftSynth
