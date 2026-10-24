@@ -1,0 +1,11 @@
+{"name": "drone-phasy-probes-2026-10-24", "title": "Phasy Probes",
+ "ref_label": ["The phasy take", "the 2048 model, as on the last bench"],
+ "intro": "This page checks that I understand the artefact you call phasy. The reference row is the 2048 take you heard on the last bench. Each blind take is the clean original with one candidate fault added at roughly the strength I measured in the model, or with no fault at all. Rate each take by how much its artefact sounds like the phasiness in the reference (0 = nothing like it, 100 = the same artefact). Ignore everything else: the probes keep the original's noise floor and tone, so they will sound cleaner overall. Use the notes to describe the phasiness in your own words, e.g. swirling, hollow, metallic, flanging, chorus, smeared or reverberant.",
+ "sets": [{"id": "drone_sampled", "title": "Drone", "passages": ["p00", "p02"], "takes": [
+  {"id": "control", "name": "No fault", "sub": "the original, unchanged", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/control"},
+  {"id": "phase", "name": "Phase rebuild", "sub": "original magnitudes, our 2048 hybrid phase", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/phase"},
+  {"id": "mags", "name": "Decoder magnitudes", "sub": "the model's magnitudes, the original's phase", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/mags"},
+  {"id": "drift", "name": "Slow pitch drift", "sub": "partials off by a slow random 9 Hz", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/drift"},
+  {"id": "warble", "name": "Fast pitch warble", "sub": "partials wobbling 8 Hz, ~15 ms", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/warble"},
+  {"id": "vert", "name": "Vertical phase loss", "sub": "random constant phase per bin", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/vert"},
+  {"id": "flanger", "name": "Flanger", "sub": "comb filter, 1-4 ms sweep", "dir": "/home/btadeusz/code/plaud/experiments/tonal/results/probes/flanger"}]}]}
