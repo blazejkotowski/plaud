@@ -36,12 +36,13 @@ class StftSynth(BaseSynth):
     - phase: 'locked', 'anchor' or 'random'
     - tol: bins quieter than tol * the frame's loudest get random phase
     - mag_loss_weight: weight of the loss on the predicted magnitudes against the target's STFT (aux_loss)
+    - mag_eps: its log epsilon (the hiss floor sits near 1e-5); mag_weighting: 'flat' or 'log' (per octave)
   Params per control frame: n_fft // 2 + 1 bin magnitudes, in units of the window sum (a sine of amplitude A ~ A/2).
   """
 
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
                rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3,
-               mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, fs: int = 48000, resampling_factor: int = 256,
+               mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat', fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     assert n_fft % resampling_factor == 0, f"hop {resampling_factor} must divide n_fft {n_fft}"
@@ -60,6 +61,11 @@ class StftSynth(BaseSynth):
     self._streaming = streaming
     self.mag_loss_weight = float(mag_loss_weight)
     self._mag_eps = float(mag_eps)
+    # 'log': each bin weighted by 1 / its frequency (from 50 Hz), so every octave counts the same (the bins below
+    # 200 Hz are 4 of 513 but carry the kick and the rumble); 'flat': every bin the same
+    f = torch.arange(n_fft // 2 + 1, dtype=torch.float32) * fs / n_fft
+    wb = 1.0 / torch.clamp(f, min=50.0) if mag_weighting == 'log' else torch.ones_like(f)
+    self.register_buffer('_mag_w', (wb / wb.mean()).view(1, -1, 1), persistent=False)
     N = self._n_fft
     w = torch.hann_window(N, periodic=True)
     self.register_buffer('_window', w, persistent=False)
@@ -312,6 +318,7 @@ class StftSynth(BaseSynth):
     T = min(mag.shape[-1], tgt.shape[-1])
     mag, tgt = mag[..., :T].float(), tgt[..., :T]
     eps = self._mag_eps
-    log_l1 = (torch.log(mag + eps) - torch.log(tgt + eps)).abs().mean()
-    sc = torch.linalg.norm(tgt - mag) / torch.linalg.norm(tgt).clamp(min=1.0e-8)
+    w = self._mag_w
+    log_l1 = ((torch.log(mag + eps) - torch.log(tgt + eps)).abs() * w).mean()
+    sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.linalg.norm(tgt * w.sqrt()).clamp(min=1.0e-8)
     return self.mag_loss_weight * (log_l1 + sc)

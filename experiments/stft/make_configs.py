@@ -23,11 +23,13 @@ RECIPES = {
   # smooth predicted magnitudes, phase-locked, buzz at the frame rate: coherent phase only at onsets and tonal peaks
   "stft_hybrid": ((1024, 256), 1, 1024, 256, 1.0, 1e-7, "hybrid"),
   "stft_hybrid512": ((512, 128), 1, 512, 128, 1.0, 1e-7, "hybrid"),
+  # env20 is mostly the bands below 200 Hz, 4 of 513 bins in a flat magnitude loss: weight the bins per octave
+  "stft_hybrid_log": ((1024, 256), 1, 1024, 256, 1.0, 1e-7, "hybrid", "log"),
 }
 
 
 def make(recipe, st):
-  feat, smooth, n_fft, hop, mag, eps, phase = RECIPES[recipe]
+  feat, smooth, n_fft, hop, mag, eps, phase, *rest = RECIPES[recipe]
   c = yaml.safe_load(open(os.path.join(ROOT, FACTORY[st])))
   c = copy.deepcopy(c)
   c["experiment"] = {"name": f"stft_{st}_{recipe}", "training_dir": "training/research"}
@@ -36,6 +38,8 @@ def make(recipe, st):
   m["decoder_temporal_stride"] = 1
   m["latent_smoothing_kernel"] = smooth
   m["synths"] = [{"type": "StftSynth", "params": {"n_fft": n_fft, "phase": phase, "mag_loss_weight": mag, "mag_eps": eps}}]
+  if rest:
+    m["synths"][0]["params"]["mag_weighting"] = rest[0]
   if feat:
     for f in m["control_space"]:
       if f["source"] == "feature":
