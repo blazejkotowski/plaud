@@ -410,3 +410,12 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   last with 1.1: attack 0.21, tail_cut 0.90, tail_long 0.18, env20 3.73, dyncorr 0.07, hf20 1.66, floor 0.12, ltas 1.96
   -- better than factory on every measure, floor included. Playback setting from here: median gain 1.1 (1.2011 is
   the pure-noise Rayleigh value; 1.1 picked on percussion + harbour, so drone is the held-out check).
+- 07:32 percussion_stft_sharp512 (512/128, features 512/128; 05:30-07:30, ~73 epochs, shared the GPU with 2-5 runs):
+  last, hybrid + median 1.1: attack 0.11, tail_cut 0.80, tail_long 0.13, env20 3.94, dyncorr 0.08, hf20 1.55, floor
+  0.09, ltas 2.60 -- better than factory on every measure, at about half the epochs of the 1024 run. Export streams at
+  1.4% + 5.5% of real time (2048 buffers), 2.8% + 9.3% at 512; in->out 12.8 ms (theory 3 x 128 + 256 = 640 samples =
+  13.3 ms; factory 38.7). Streamed p01 at the attack-optimal alignment: attack 0.06, env20 4.31 (offline 0.08 / 3.73).
+  (last.ckpt = the surviving process, epoch 72; last-v1/best-v1 are the killed duplicate's, epoch 6.)
+- 06:52 drone e40 (clipped run), hybrid + 1.1: attack 0.33, tail_cut 0.79, tail_long 0.15, env20 3.81, dyncorr 0.40,
+  hf20 4.36, floor 1.19, ltas 8.14 (factory 0.53 / 2.90 / 0.11 / 5.52 / 0.56 / 5.04 / 0.66 / 9.18). Floor 1.06 with
+  median gain 1.0 too: the model's quiet moments are too loud, not the playback gain.
