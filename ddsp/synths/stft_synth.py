@@ -323,5 +323,8 @@ class StftSynth(BaseSynth):
     eps = self._mag_eps
     w = self._mag_w
     log_l1 = ((torch.log(mag + eps) - torch.log(tgt + eps)).abs() * w).mean()
-    sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.linalg.norm(tgt * w.sqrt()).clamp(min=1.0e-8)
+    # the denominator is floored at a -80 dB magnitude in every bin: a near-silent batch (mutes, quiet passages)
+    # otherwise divides by ~0, and the spike drives the decoder into silence, where its sigmoid has no gradient left
+    floor = 1.0e-4 * math.sqrt(float(tgt.numel()))
+    sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.sqrt(torch.linalg.norm(tgt * w.sqrt()) ** 2 + floor ** 2)
     return self.mag_loss_weight * (log_l1 + sc)

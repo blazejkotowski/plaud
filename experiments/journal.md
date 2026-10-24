@@ -381,3 +381,12 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   (coherence) 0.5 -> level within 0.1 dB. In->out delay 24-27 ms (theory 768 features + 512 synth = 26.7 ms; factory
   38.7 ms by the same estimate). Streamed p01 at the best alignment: attack 0.36, env20 3.80 (offline 0.21 / 3.75); the
   attack score moves ~0.7 per 1.3 ms of misalignment, so the earlier 'streamed attack worse' readings were alignment.
+- 05:29 drone_sampled_stft_sharp diverged: val_loss 41502 at epoch 3 (val MRSTFT 2.98), recovered to 1.58, then climbed
+  to ~3.1 and stayed: e40 output ~42 dB too quiet (silent). Cause: the aux loss's spectral convergence divided by the
+  target's norm, ~0 on near-silent batches; the spike pushed the decoder into silence, where _scaled_sigmoid has no
+  gradient. Fix: denominator floored at a -80 dB magnitude per bin (silent target: aux 14.6, bounded). Percussion and
+  harbour trained with the old term without incident (smooth val curves). Drone restarted 05:30 with the fix (old run
+  kept as *_diverged). percussion_stft_sharp_log dropped for time; percussion_stft_sharp512 (latency) queued after
+  harbour (~06:05-08:05).
+- 05:05 harbour e60, hybrid + median: attack 0.65, tail_cut 1.48, tail_long 0.33, env20 4.20, dyncorr 0.49, hf20 1.99,
+  floor 0.68, ltas 2.45 (factory 0.96 / 2.43 / 0.57 / 5.48 / 0.59 / 5.37 / 0.29 / 6.77).
