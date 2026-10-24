@@ -444,3 +444,8 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   matching at 0.01 (research_styles weights), D from epoch 121, G from 126, D updated every 2nd step. The
   adversarial gradient reaches magnitudes only (phase is rebuilt under no_grad); D sees locked-phase audio, not the
   hybrid playback, so it may push magnitudes to hide locked-phase buzz that hybrid wouldn't have.
+- 12:25 User on the blind pre/post bench (epoch 121 vs adversarial e170): "it seems like it did nothing ... either the
+  weight is too small or the lr is too small". Indeed adv_g + fm was ~0.03 against recons ~1.0, at G LR 1e-5.
+  Queued (experiments/stft/queue_adv10.sh, after the first fine-tunes stop at ~12:36): two 1 h runs from the final
+  adversarial checkpoint (warm D), gen and fm weights 0.1 (x10): adv10 at G LR 1e-5, adv10lr at G LR 1e-4 (rewritten
+  in the copied checkpoint's optimizer and plateau state). Same pre/post bench after.
