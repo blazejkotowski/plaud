@@ -40,6 +40,7 @@ def main():
   ap.add_argument("--flatten", action="store_true", help="re-bake the bands flattened (8 alternating passes, clean "
                   "stopband), each rescaled to the old band's RMS, so the trained amplitudes still apply")
   ap.add_argument("--bend", default="", help="synth bends for every passage, e.g. 'spectral_stretch=-0.415,waveshaping_factor=0.5'")
+  ap.add_argument("--dump-mag", action="store_true", help="also save each StftSynth's predicted magnitudes, pNN_mag.npy")
   ap.add_argument("--synth-set", default="", help="synth attributes to override, e.g. '_phase_mode=3' (StftSynth hybrid phase)")
   args = ap.parse_args()
 
@@ -116,6 +117,9 @@ def main():
     rec = rec.reshape(a.shape[1], -1)[:, :n]
     sf.write(os.path.join(args.out, f"p{i:02d}_orig.wav"), a[0].T.cpu().numpy(), fs)
     sf.write(os.path.join(args.out, f"p{i:02d}_recon.wav"), rec.T.cpu().numpy(), fs)
+    if args.dump_mag:
+      mags = [syn._last_mag for syn in model.synths if hasattr(syn, "_last_mag")]
+      np.save(os.path.join(args.out, f"p{i:02d}_mag.npy"), mags[0].cpu().numpy())
   print(f"{args.ckpt}: {args.n} passages -> {args.out}")
 
 

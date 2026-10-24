@@ -512,3 +512,32 @@ tonal20 p00–p03 (lower is better) plus the aligned metrics, with the hybrid pl
   `experiments/stft/bench_2048_spec.json`): https://claude.ai/code/artifact/aa6087d0-ab30-479b-b832-2fc4eff9d7aa.
   Waiting on the user's ratings.
 - PLANC queue restarted at the end of the run (planc_queue.sh running).
+
+### 2026-10-24 evening: the 2048 drone sounds "phasy" — diagnosis
+
+The user's verdict on the 1024-vs-2048 bench: 2048 is "significantly better but very phasy".
+
+- **Mask flicker ruled out.** At 2048 with the 2 dB threshold, about 80% of the loud energy is coherent, and only 3% of
+  it flips between coherent and random phase from one frame to the next (16% at 1024 with 8 dB).
+- **STFT inconsistency ruled out.** The original's magnitudes, rebuilt and re-analysed, are more consistent at 2048
+  than at 1024.
+- **Partial frequency vs the original** (`experiments/tonal/ifsplit.py`): at the original's peaks, the recon's
+  instantaneous-frequency error, split into a slow offset (over ~0.1 s) and fast warble, RMS Hz:
+
+  | take | p00 offset / warble | p01 | p02 | p03 |
+  |---|---|---|---|---|
+  | oracle 1024 hybrid | 6.3 / 11.3 | 3.1 / 3.8 | 7.2 / 11.5 | 5.3 / 6.5 |
+  | oracle 2048 hybrid 2 dB | 2.8 / 3.3 | 1.2 / 1.2 | 3.9 / 4.4 | 3.4 / 2.9 |
+  | model 1024 hybrid | 8.3 / 14.7 | 7.1 / 6.8 | 9.6 / 14.0 | 8.6 / 8.3 |
+  | model 2048 hybrid 2 dB | 9.3 / 8.0 | 3.7 / 3.6 | 8.9 / 9.4 | 6.2 / 5.6 |
+
+  The phase rebuild itself is clean at 2048. The model's partials sit ~9 Hz off and drift slowly, which reads as a
+  chorus or phaser now that they are no longer buried in noise.
+- **Playback fixes tried, none moved it:**
+  - Causal smoothing of the phase advance at 0.5, 0.75 and 0.9 left the offset and warble unchanged (reverted).
+  - Parabolic peak frequency (`_peak_freq=1`) and fully locked phase made no difference either.
+- **The decoder's magnitudes are not jittery** (`experiments/tonal/magdiag.py` on `eval_passages --dump-mag`). They are
+  steadier than the original's (frame-to-frame jitter 1.3 vs 2.4 dB on p00), and the anchor peak hops less (12% vs 18%).
+  So the error is where the decoder puts its peaks, i.e. the frequency of the partials, not frame-to-frame noise.
+- **Conclusion:** no cheap playback fix. The fix belongs in training, with a loss that sees peak frequency. A log-L1 on
+  23 Hz bins barely penalises a peak half a bin off.
