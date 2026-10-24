@@ -1,0 +1,277 @@
+import math
+from typing import List, Optional
+
+import torch
+import torch.nn.functional as F
+
+from .synths import BaseSynth, register_synth
+
+
+@register_synth
+class StftSynth(BaseSynth):
+  """
+  Spectral-magnitude synth: the decoder gives one STFT frame of bin magnitudes per control frame (hop =
+  resampling_factor); the phase is never learned but rebuilt from the magnitudes by phase gradient integration
+  (RTPGHI, Prusa & Holighaus 2017), then an inverse STFT with overlap-add. Random-phase noise bands can't make a
+  coherent attack; this can, and it stays coherent after a bend because the phase is recomputed from the bent
+  magnitudes.
+
+  Phase (no lookahead, so training and streaming do the same thing). For a Gaussian-like window and the phase taken
+  at each frame's centre: dphi/dt = ds/dw / lam + 2 pi w and dphi/dw = -lam ds/dt (s = log magnitude, t in samples,
+  w in cycles/sample, lam = 0.25645 n_fft^2 for Hann). RTPGHI integrates loudest-first with a heap, which is
+  sequential per bin. Here it is vectorised over bins: every spectral peak takes its phase from the previous frame
+  (time direction), and every other bin is locked to its peak through the frequency direction ('locked'), or, in
+  'anchor' mode, onset frames integrate the whole frame from its loudest peak so a broadband attack is one coherent
+  click. Mode 'random' gives the noise-band equivalent.
+
+  Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, limiting);
+  `waveshaping_factor` is the coherence knob here: the share of random phase added (0 coherent, 1 noise).
+
+  Arguments:
+    - n_fft: int, window length (Hann); resampling_factor is the hop and must divide n_fft
+    - phase: 'locked', 'anchor' or 'random'
+    - tol: bins quieter than tol * the frame's loudest get random phase
+    - mag_loss_weight: weight of the loss on the predicted magnitudes against the target's STFT (aux_loss)
+  Params per control frame: n_fft // 2 + 1 bin magnitudes, in units of the window sum (a sine of amplitude A ~ A/2).
+  """
+
+  def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
+               mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, fs: int = 48000, resampling_factor: int = 256,
+               streaming: bool = False, device: str = 'cuda'):
+    super().__init__(fs=fs, resampling_factor=resampling_factor)
+    assert n_fft % resampling_factor == 0, f"hop {resampling_factor} must divide n_fft {n_fft}"
+    self._n_fft = int(n_fft)
+    self._hop = int(resampling_factor)
+    self._K = self._n_fft // 2 + 1
+    self._phase_mode = {'random': 0, 'locked': 1, 'anchor': 2}[phase]
+    self._tol = float(tol)
+    self._onset = float(onset_db) / 20.0 * math.log(10.0)                       # log-magnitude rise of an onset bin
+    self._lam = 0.25645 * float(self._n_fft) ** 2
+    self._streaming = streaming
+    self.mag_loss_weight = float(mag_loss_weight)
+    self._mag_eps = float(mag_eps)
+    N = self._n_fft
+    w = torch.hann_window(N, periodic=True)
+    self.register_buffer('_window', w, persistent=False)
+    self._wsum = float(w.sum())
+    self._wss = float((w * w).sum()) / float(self._hop)                           # overlap-added w^2 (constant)
+    k = torch.arange(self._K, dtype=torch.float32)
+    self.register_buffer('_band_idx', k.clone(), persistent=False)
+    self.register_buffer('_bin_omega', (2.0 * math.pi * k / N).view(1, -1, 1), persistent=False)
+    # streaming state: previous frame's log magnitudes and phases, and the overlap-add tail
+    self.register_buffer('_s_prev', torch.zeros(0, 0), persistent=False)
+    self.register_buffer('_phi_prev', torch.zeros(0, 0), persistent=False)
+    self.register_buffer('_tail', torch.zeros(0, 0), persistent=False)
+    self.register_buffer('_last_mag', torch.zeros(0, 0, 0), persistent=False)       # for aux_loss
+
+  @property
+  def n_params(self):
+    return self._K
+
+  @property
+  def jit_name(self):
+    return "StftSynth"
+
+  @property
+  def streaming(self):
+    return self._streaming
+
+  @streaming.setter
+  def streaming(self, value: bool):
+    self._streaming = value
+
+  @property
+  def latency(self) -> int:
+    """Samples of delay when streaming (offline output is aligned with the analysis)."""
+    return self._n_fft // 2
+
+  # ── bends (as BendableNoiseBandSynth, on the bin vector) ──
+  def _gather_interp(self, x: torch.Tensor, src: torch.Tensor, wrap: bool) -> torch.Tensor:
+    N = x.shape[1]
+    if wrap:
+      s = src % float(N)
+      i0 = torch.floor(s)
+      frac = (s - i0).view(1, N, 1)
+      i0l = i0.long() % N
+      i1l = (i0l + 1) % N
+    else:
+      s = torch.clamp(src, 0.0, float(N - 1))
+      i0 = torch.floor(s)
+      frac = (s - i0).view(1, N, 1)
+      i0l = i0.long()
+      i1l = torch.clamp(i0l + 1, 0, N - 1)
+    a0 = x.index_select(1, i0l)
+    a1 = x.index_select(1, i1l)
+    return a0 + (a1 - a0) * frac
+
+  def _limit_mask(self, x: torch.Tensor, limit_components: float, limit_mode: int) -> torch.Tensor:
+    N = x.shape[1]
+    k = int(N * (1.0 - limit_components) + 0.5)
+    if k < 1:
+      k = 1
+    if k >= N:
+      return torch.ones(1, 1, 1, device=x.device, dtype=x.dtype)
+    if limit_mode == 1:
+      idx = torch.linspace(0.0, float(N - 1), k, device=x.device).round().long()
+      return torch.zeros(N, device=x.device, dtype=x.dtype).index_fill(0, idx, 1.0).view(1, N, 1)
+    elif limit_mode == 2:
+      m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
+      m[:, :k, :] = 1.0
+      return m
+    elif limit_mode == 3:
+      m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
+      m[:, N - k:, :] = 1.0
+      return m
+    elif limit_mode == 4:
+      a = x.abs()
+      left = torch.zeros_like(a); right = torch.zeros_like(a)
+      left[:, 1:, :] = a[:, :-1, :]
+      right[:, :-1, :] = a[:, 1:, :]
+      is_peak = (a >= left) & (a >= right)
+      score = torch.where(is_peak, a, torch.full_like(a, -1.0))
+      _, idx = torch.topk(score, k, dim=1)
+      m = torch.zeros_like(a)
+      m.scatter_(1, idx, 1.0)
+      return m * is_peak.to(x.dtype)
+    elif limit_mode == 5:
+      return (torch.rand(x.shape[0], N, x.shape[2], device=x.device) < float(k) / float(N)).to(x.dtype)
+    else:
+      _, idx = torch.topk(x.abs(), k, dim=1)
+      m = torch.zeros_like(x)
+      m.scatter_(1, idx, 1.0)
+      return m
+
+  def _apply_spectral(self, x: torch.Tensor, spectral_roll: float, spectral_stretch: float,
+                      spectral_warp: float) -> torch.Tensor:
+    idx = self._band_idx
+    N = x.shape[1]
+    if spectral_stretch != 0.0:
+      scale = 2.0 ** max(-2.0, min(spectral_stretch, 2.0))
+      x = self._gather_interp(x, idx / scale, False)
+    if spectral_warp != 0.0:
+      gamma = 2.0 ** max(-2.0, min(spectral_warp, 2.0))
+      x = self._gather_interp(x, float(N) * torch.pow(idx / float(N), 1.0 / gamma), False)
+    if spectral_roll != 0.0:
+      roll = max(0.0, min(spectral_roll, 1.0))
+      x = self._gather_interp(x, idx - roll * float(N), True)
+    return x
+
+  # ── phase ──
+  def _phase(self, mag: torch.Tensor, s_prev: torch.Tensor, phi_prev: torch.Tensor) -> torch.Tensor:
+    """mag [B, K, T] -> phase [B, K, T], continuing from the previous frame's log magnitude and phase [B, K]."""
+    B, K, T = mag.shape
+    N = float(self._n_fft)
+    hop = float(self._hop)
+    s = torch.log(mag + 1.0e-9)
+    s_all = torch.cat([s_prev.unsqueeze(-1), s], dim=2)                          # [B, K, T+1]
+    dsw = torch.zeros_like(s_all)
+    dsw[:, 1:-1, :] = (s_all[:, 2:, :] - s_all[:, :-2, :]) * (N / 2.0)
+    dt = dsw / self._lam + self._bin_omega                                      # rad per sample
+    D = hop * 0.5 * (dt[:, :, :-1] + dt[:, :, 1:])                              # time step, [B, K, T]
+    dst = (s_all[:, :, 1:] - s_all[:, :, :-1]) / hop
+    dw = -self._lam * dst                                                       # rad per cycle/sample
+    step = (dw[:, 1:, :] + dw[:, :-1, :]) / (2.0 * N)
+    C = torch.cat([torch.zeros_like(step[:, :1, :]), torch.cumsum(step, dim=1)], dim=1)    # [B, K, T]
+
+    left = torch.cat([torch.full_like(s[:, :1, :], -1.0e9), s[:, :-1, :]], dim=1)
+    right = torch.cat([s[:, 1:, :], torch.full_like(s[:, :1, :], -1.0e9)], dim=1)
+    loud = mag > self._tol * mag.amax(dim=1, keepdim=True)
+    is_peak = (s >= left) & (s > right) & loud
+    idx = torch.arange(K, device=mag.device).view(1, K, 1).expand(B, K, T)
+    lp = torch.cummax(torch.where(is_peak, idx, torch.full_like(idx, -1)), dim=1).values
+    rp = torch.flip(torch.cummin(torch.flip(torch.where(is_peak, idx, torch.full_like(idx, K)), [1]), dim=1).values, [1])
+    dl = torch.where(lp >= 0, idx - lp, torch.full_like(idx, 1 << 30))
+    dr = torch.where(rp < K, rp - idx, torch.full_like(idx, 1 << 30))
+    peak = torch.where(dl <= dr, lp, rp)
+    has_peak = (lp >= 0) | (rp < K)
+    peak = torch.where(has_peak, peak, idx).clamp(0, K - 1)
+    if self._phase_mode == 2:
+      # onset frames: lock every bin to the frame's loudest bin, so the attack is coherent across the spectrum
+      rise = ((dst * hop) * loud.to(s.dtype)).sum(1) / loud.to(s.dtype).sum(1).clamp(min=1.0)      # [B, T]
+      top = torch.argmax(s, dim=1, keepdim=True).expand(B, K, T)
+      peak = torch.where((rise > self._onset).unsqueeze(1), top, peak)
+    Cp = torch.gather(C, 1, peak)
+    E = C - Cp
+    noise = (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
+    phi = torch.empty_like(mag)
+    cur = phi_prev
+    for t in range(T):
+      anchor = torch.gather(cur + D[:, :, t], 1, peak[:, :, t])
+      cur = torch.where(loud[:, :, t], anchor + E[:, :, t], noise[:, :, t])
+      cur = torch.remainder(cur + math.pi, 2.0 * math.pi) - math.pi            # wrapped: float32 holds over hours
+      phi[:, :, t] = cur
+    return phi
+
+  def forward(self, parameters: torch.Tensor, limit_components: float = 0.0, waveshaping_factor: float = 0.0,
+              limit_mode: int = 0, spectral_roll: float = 0.0, spectral_stretch: float = 0.0,
+              spectral_warp: float = 0.0, harmonise_amount: float = 0.0, harmonise_notes: int = 0,
+              harmonise_focus: float = 0.0, partial_merge: bool = True,
+              harmonise_cents: Optional[List[float]] = None) -> torch.Tensor:
+    """
+    Args:
+      - parameters: torch.Tensor[batch_size, n_fft // 2 + 1, n_frames], bin magnitudes
+    Returns:
+      - signal: torch.Tensor[batch_size, 1, n_frames * hop]
+    """
+    mag = parameters
+    if not self._streaming:
+      self._last_mag = mag
+    mag = self._apply_spectral(mag, spectral_roll, spectral_stretch, spectral_warp)
+    if limit_components > 0.0:
+      mag = mag * self._limit_mask(mag, limit_components, limit_mode)
+    B, K, T = mag.shape
+    N, hop = self._n_fft, self._hop
+    if self._streaming and self._s_prev.shape[0] == B:
+      s_prev, phi_prev = self._s_prev, self._phi_prev
+    else:
+      s_prev = torch.full((B, K), math.log(1.0e-9), device=mag.device, dtype=mag.dtype)
+      phi_prev = torch.zeros(B, K, device=mag.device, dtype=mag.dtype)
+    with torch.no_grad():
+      if self._phase_mode == 0:
+        phi = (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
+      else:
+        phi = self._phase(mag.detach(), s_prev, phi_prev)
+        scramble = max(0.0, min(waveshaping_factor, 1.0))
+        if scramble > 0.0:
+          phi = phi + scramble * (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
+    if self._streaming:
+      self._s_prev = torch.log(mag[:, :, -1].detach() + 1.0e-9)
+      self._phi_prev = phi[:, :, -1]
+    X = torch.polar(mag * self._wsum, phi)                                      # [B, K, T]
+    frames = torch.fft.irfft(X.transpose(1, 2), n=N, dim=-1)                    # [B, T, N], centre at index 0
+    frames = torch.roll(frames, N // 2, dims=-1) * (self._window / self._wss)
+    # overlap-add: frame t covers [t*hop, t*hop + N) of the buffer
+    y = F.fold(frames.transpose(1, 2), output_size=(1, (T - 1) * hop + N), kernel_size=(1, N), stride=(1, hop))
+    y = y.reshape(B, (T - 1) * hop + N)
+    if self._streaming:
+      if self._tail.shape[0] == B:
+        y[:, :N - hop] = y[:, :N - hop] + self._tail
+      self._tail = y[:, T * hop:].detach()
+      out = y[:, :T * hop]
+    else:
+      # offline: frame t is centred on sample t*hop, as in the analysis
+      out = y[:, N // 2:N // 2 + T * hop]
+      if out.shape[-1] < T * hop:
+        out = F.pad(out, [0, T * hop - out.shape[-1]])
+    return out.unsqueeze(1)
+
+  @torch.jit.ignore
+  def analyse(self, audio: torch.Tensor) -> torch.Tensor:
+    """audio [B, n] -> bin magnitudes [B, K, n // hop] in this synth's units, frames centred on t*hop."""
+    T = audio.shape[-1] // self._hop
+    X = torch.stft(audio, self._n_fft, self._hop, window=self._window, center=True, pad_mode='constant',
+                   return_complex=True)
+    return X.abs()[:, :, :T] / self._wsum
+
+  @torch.jit.ignore
+  def aux_loss(self, target: torch.Tensor) -> torch.Tensor:
+    """The magnitude loss: log-magnitude L1 + spectral convergence of the last predicted magnitudes against the
+    target's STFT (target [B, 1, n] or [B, n])."""
+    mag = self._last_mag
+    tgt = self.analyse(target.reshape(-1, target.shape[-1]).float())
+    T = min(mag.shape[-1], tgt.shape[-1])
+    mag, tgt = mag[..., :T].float(), tgt[..., :T]
+    eps = self._mag_eps
+    log_l1 = (torch.log(mag + eps) - torch.log(tgt + eps)).abs().mean()
+    sc = torch.linalg.norm(tgt - mag) / torch.linalg.norm(tgt).clamp(min=1.0e-8)
+    return self.mag_loss_weight * (log_l1 + sc)

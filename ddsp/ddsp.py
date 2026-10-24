@@ -957,7 +957,7 @@ class DDSP(L.LightningModule):
       # Explicit per-synth routing without introspection
       name = synth.jit_name
 
-      if name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth"):
+      if name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth", "StftSynth"):
         audio.append(synth(synth_params, limit_components=limit_components, waveshaping_factor=waveshaping_factor,
                            limit_mode=limit_mode, spectral_roll=spectral_roll,
                            spectral_stretch=spectral_stretch, spectral_warp=spectral_warp,
@@ -994,6 +994,10 @@ class DDSP(L.LightningModule):
       except Exception:
         val = loss_fn(pred.squeeze(1), target.squeeze(1))
       total = total + (w * val)
+    # synths with a loss of their own on what they were given (StftSynth: its magnitudes against the target's STFT)
+    for synth in self.synths:
+      if hasattr(synth, 'aux_loss'):
+        total = total + synth.aux_loss(target)
     return total
 
   def _loss_component_values(self, pred: torch.Tensor, target: torch.Tensor) -> Dict[str, torch.Tensor]:
