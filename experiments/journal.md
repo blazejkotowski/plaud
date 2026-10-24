@@ -578,3 +578,20 @@ The user's verdict on the 1024-vs-2048 bench: 2048 is "significantly better but 
   - Only B moves the jitter. It overshoots p00 and p01, and it costs tonal20 and hf20.
   - I started weights 0.3 and 0.5 (`queue_phasy2.sh`, 21:20–22:05), scored by `after_phasy2.sh`.
   - Listening page: https://claude.ai/code/artifact/28fd6ca0-1315-4de4-a5e8-d6a7210824b9
+
+### Phasiness: texture-loss weights 0.3 / 0.5 (2026-10-24, 22:05)
+
+Same 45-min fine-tune from e213 as A/B/C, tex_loss_weight 0.3 and 0.5. Decoder jitter p00/p01/p02/p03 (orig 2.40/0.65/2.47/1.66),
+tonal20 p00/p02 at 2 dB, env20, hf20, floor:
+
+| run | jitter | tonal20 | env20 | hf20 | floor |
+|---|---|---|---|---|---|
+| e213 | 1.32/0.86/1.61/1.90 | 4.20/4.77 | 3.06 | 3.15 | 0.97 |
+| A control | 1.30/0.81/1.55/- | 4.38/4.41 | 2.98 | 3.25 | 1.32 |
+| tex 0.3 | 1.97/1.12/1.91/2.01 | 3.97/4.92 | 2.96 | 3.20 | 1.15 |
+| tex 0.5 | 2.49/1.20/2.06/2.05 | 4.94/4.82 | 3.11 | 3.60 | 0.90 |
+| tex 1.0 (B) | 2.73/1.26/2.33/- | 5.91/5.71 | 3.42 | 4.52 | 0.91 |
+
+Jitter scales with the weight; 0.3 recovers about 60% of the p00 deficit at no cost in tonal20/env20/hf20; 0.5 reaches the
+original on p00 at a hf20 cost. p01 (the smooth passage) roughens with any weight (0.86 -> 1.1-1.2 vs orig 0.65): the loss
+matches the batch average texture, not per passage. Clips (t2, t8) on the labelled page v5; awaiting the user's ear.
