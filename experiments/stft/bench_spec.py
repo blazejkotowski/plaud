@@ -1,5 +1,5 @@
 """Spec for the 2026-10-24 StftSynth bench: per set, the factory model (e160) and the StftSynth runs given as
-SET:RUN/EPOCH[:NAME] (result dirs under experiments/stft/results), plus a bent set (percussion down a fourth, factory
+SET:RUN/EPOCH[:NAME[:SUB]] (result dirs under experiments/stft/results), plus a bent set (percussion down a fourth, factory
 vs the first percussion take, rendered with eval_passages --bend into experiments/stft/results/bent/<id>).
 
   python experiments/stft/bench_spec.py percussion:percussion_stft_hybrid/last harbour:harbour_stft_hybrid/last ... > spec.json
@@ -20,14 +20,13 @@ def main():
   takes = {}
   for a in sys.argv[1:]:
     st, rest = a.split(":", 1)
-    run, name = (rest.split(":", 1) + [None])[:2]
-    takes.setdefault(st, []).append((run, name or "Spectral synth (STFT magnitudes, rebuilt phase)"))
+    run, name, sub = (rest.split(":", 2) + [None, None])[:3]
+    takes.setdefault(st, []).append((run, name or "Spectral synth", sub or "2 h, hybrid phase"))
   sets = []
   for st, ts in takes.items():
     tk = [{"id": "factory", "name": "Factory model", "sub": "noise bands, epoch 160 (2 h)", "dir": os.path.join(RES, st, "base", "e160")}]
-    for run, name in ts:
-      tk.append({"id": run.replace("/", "_"), "name": name, "sub": run.split("/")[0].split("_stft_")[-1] + ", " + run.split("/")[1] + " (2 h)",
-                 "dir": os.path.join(STFT, run)})
+    for run, name, sub in ts:
+      tk.append({"id": run.replace("/", "_").replace(".", ""), "name": name, "sub": sub, "dir": os.path.join(STFT, run)})
     sets.append({"id": st, "title": TITLES[st], "passages": PASSAGES, "takes": tk})
   bent = os.path.join(STFT, "bent")
   if os.path.isdir(bent):

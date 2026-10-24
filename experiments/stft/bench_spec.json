@@ -1,0 +1,79 @@
+{
+ "name": "stft-2026-10-24",
+ "title": "Spectral Synth Bench",
+ "intro": "The factory noise-band model against the new spectral synth (the decoder predicts STFT magnitudes; the phase is rebuilt from them, coherent at onsets and on tonal peaks), each trained 2 h on the same data with the same controls. Four 16 s passages per set, blind takes in a different order per passage. Rate each against the original (0 = unrelated or broken, 100 = indistinguishable) and tick the faults you hear. The last set is bent down with the same spectral-stretch setting on both models: rate how clean and punchy it stays.",
+ "sets": [
+  {
+   "id": "percussion",
+   "title": "Percussion",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "noise bands, epoch 160 (2 h)",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/percussion/base/e160"
+    },
+    {
+     "id": "percussion_stft_sharp_last_hm11",
+     "name": "Spectral synth",
+     "sub": "2 h, hybrid phase",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_sharp/last_hm1.1"
+    }
+   ]
+  },
+  {
+   "id": "harbour",
+   "title": "Harbour",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "noise bands, epoch 160 (2 h)",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/harbour/base/e160"
+    },
+    {
+     "id": "harbour_stft_sharp_last_hm11",
+     "name": "Spectral synth",
+     "sub": "2 h, hybrid phase",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/harbour_stft_sharp/last_hm1.1"
+    }
+   ]
+  },
+  {
+   "id": "bent",
+   "title": "Percussion bent down (rate cleanliness and punch, not likeness)",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model, bent",
+     "sub": "spectral stretch -0.415",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/bent/factory"
+    },
+    {
+     "id": "spectral",
+     "name": "Spectral synth, bent",
+     "sub": "spectral stretch -0.415",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/bent/spectral"
+    }
+   ]
+  }
+ ]
+}
