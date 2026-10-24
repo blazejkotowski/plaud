@@ -647,3 +647,11 @@ and 15 / 55% of the 2-8 kHz target bins sit under mag_eps (69 / 92% under 10x), 
 term, the only one that weights the highs, is floored there: their detail costs it nothing. Decoder output (2 sigmoid^2.3
 + 1e-18) can go far lower, so the floor is the loss's alone. Short tests launched 23:30 (45 min from e213, LR 1e-4,
 PLANC held): _eps6, _eps7 (mag_eps 1e-6 / 1e-7, nothing else changed); scored by after_eps.sh incl. finestats.
+Result (00:15): mag_eps 1e-6 / 1e-7 change nothing above 2 kHz. finestats p00 / p02 (orig 7.5 / 6.0 dB spread, frame
+corr 0.83 / 0.72, peaks 4.9 / 2.9%): eps6 4.0 / 2.2, 0.99 / 0.98, 2.1 / 0.1%; eps7 3.8 / 2.1, 0.99 / 0.99, 2.1 / 0.1%;
+and the earlier ftc / adv / tex runs are the same (3.6-4.4 / 2.4-2.5, 0.96-0.99, 2.0-2.4 / 0.1-0.2%). tonal20 eps6 t2
+4.00 / 4.33 (e213 4.20 / 4.77), hf20 3.25, floor 1.02 - no harm, no gain. So the loss floor and band weighting are not
+what keeps the detail frozen: whatever the loss, the decoder plays the same high-band pattern every frame. Reading: the
+per-frame detail above 2 kHz (narrow peaks the original has and the model lacks: 2.9% vs 0.1% on p02) is not
+predictable from what the decoder is given (loudness, centroid, 2 latents), so any per-bin regression loss returns its
+average; random detail (noise_detail.py) is not the right kind either.
