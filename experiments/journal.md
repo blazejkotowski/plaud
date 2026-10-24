@@ -640,3 +640,10 @@ finer-grained than real noise.
 noise_detail.py: the bins hybrid would randomise, above 2 kHz, take the complex STFT of real white noise (unit RMS)
 times the decoder's magnitude and median_gain; level unchanged. Output bin corr 0.57 / 0.49 (overshoots), spread
 9.0 / 7.3. Compare page v5: original, e213, fine_orig (target), noise detail; all four passages.
+User: noise_detail "didn't change much"; asks whether the loss is too flat / the lows take over training. Loss split on
+e213 vs the original (dumped mags, per band; the aux loss is log-L1 with mag_eps 1e-5 + spectral convergence, plus
+MRSTFT on the audio): spectral convergence is 64 / 87% from 0-500 Hz on p00 / p02, 3 / 0.2% from 2-8 kHz, 0% above;
+and 15 / 55% of the 2-8 kHz target bins sit under mag_eps (69 / 92% under 10x), 96-100% above 8 kHz. So the log-L1
+term, the only one that weights the highs, is floored there: their detail costs it nothing. Decoder output (2 sigmoid^2.3
++ 1e-18) can go far lower, so the floor is the loss's alone. Short tests launched 23:30 (45 min from e213, LR 1e-4,
+PLANC held): _eps6, _eps7 (mag_eps 1e-6 / 1e-7, nothing else changed); scored by after_eps.sh incl. finestats.
