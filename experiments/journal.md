@@ -616,3 +616,12 @@ loss leaves it (or widens p00). Probes (sharpen_probe.py): blur0.8_t8 = original
 13/14 dB, matches the decoder); sharp2_t2 = e213 mags with valleys expanded x2 below the +-8-bin max (contrast 27/28 dB on
 p00/p02). Compare page (original, 1024, 2048 e213 t2, texture 0.5 t8, blur, sharp):
 https://claude.ai/code/artifact/722ca2e2-0fdb-41f1-8108-8ca589ff877e
+
+### "Phasy" redefined by the user: "heavy synthetic block" vs the original's "a bit more airy" (2026-10-24, 23:15)
+
+Blur (0.8 bins) "just sounds more noisy", not like the model; so frequency smearing is not it either. User's own words:
+the 2048 model "sounds like a heavy synthetic block as compared to the original drone that is a bit more airy".
+Both mono (not stereo width). Per octave, e213 t2 vs original (p00 / p02): above 2 kHz -2.0/-3.7/-4.7 dB on p00
+(-1.5/-0.7/-2.3 on p02); within-band spectral flatness at 60-125 Hz 0.31 vs 0.75 (p00), 0.56 vs 0.70 (p02): the
+original's low drone is noise-like narrowband, the model's is cleaner tones. airy_probe.py splices at 500 Hz
+(lo_orig, hi_orig) and an oracle EQ to the original's long-term spectrum (eq), all at 2 dB; on the compare page v3.
