@@ -541,3 +541,8 @@ The user's verdict on the 1024-vs-2048 bench: 2048 is "significantly better but 
   So the error is where the decoder puts its peaks, i.e. the frequency of the partials, not frame-to-frame noise.
 - **Conclusion:** no cheap playback fix. The fix belongs in training, with a loss that sees peak frequency. A log-L1 on
   23 Hz bins barely penalises a peak half a bin off.
+- **Ear check on labelled probes (user):** only the 2048 model sounds phasy. Slow drift (even at 20 Hz), fast warble,
+  vertical phase loss and the flanger all sound different, and the phase rebuild on the original's magnitudes is not phasy.
+  So the pitch-drift diagnosis above is wrong. Next, the same decoder magnitudes played with the original's phase,
+  random phase, hybrid 8/1 dB and fully locked, to split magnitudes from phase
+  (https://claude.ai/code/artifact/28fd6ca0-1315-4de4-a5e8-d6a7210824b9).
