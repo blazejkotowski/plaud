@@ -1,5 +1,5 @@
-# StftSynth recipe 'stft_sharp2048' (experiments/stft/make_configs.py) on configs/factory2/04_drone_sampled_nosilence.yaml, the factory config of the
-# baseline it is compared with; 2 h wall clock as the factory synth's training. 2026-10-24 night.
+# StftSynth recipe stft_sharp2048 on drone (configs/factory2/04_drone_sampled_nosilence.yaml otherwise), 2 h in total:
+# 25 min (2048q) + 20 min (2048q_c, the short-test control) + the rest here, resumed from 2048q_c. 2026-10-24.
 experiment:
   name: stft_drone_sampled_stft_sharp2048
   training_dir: training/research

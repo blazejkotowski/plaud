@@ -483,3 +483,12 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   list; every existing config passes that same list, so the fix changes none of them). Fixed, _long relaunched 1 min
   later. The first run.sh wrapper was SIGKILLed (its TERM trap would restart PLANC under _long);
   experiments/tonal/after_2048ft.sh restarts PLANC and scores when all three end. run.sh: NO_EVAL=1 skips its evals.
+- 15:25 short tests (20 min each from 2048q epoch 48), tonal20 p00..p03 at the 2 dB threshold: control 4.8 0.6 4.5 0.1
+  (floor 0.92), log weighting 4.5 0.7 5.1 0.2 (floor 0.67), + MRSTFT 8191/4099 4.9 0.7 5.1 0.3 (floor 0.90). No loss
+  change clearly better: the 2048 synth and training time do the work. Buzz on drone is unreliable: per passage it
+  swings -20..+16 dB, the original p00 itself reads +6.8 (partials ~94/187 Hz apart beat at the frame rate) and the
+  1024 model's p03, rated 76, +10. Ears decide it.
+- Compute: exported 2048q streams at 1.5% + 6.1% of real time on one thread with 2048 buffers (1024 model 1.5% + 5.0%,
+  same load); delay +10.7 ms (synth latency n_fft/2).
+- 15:26 the control continued to a 2 h total (drone_sampled_stft_sharp2048, from 2048q_c epoch 64, 45 min elapsed);
+  after_2048.sh scores it at ~16:41. Then a pre/post blind bench (1024 e121 vs 2048).
