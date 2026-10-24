@@ -333,3 +333,22 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   the latents one frame late at 1024/256/256: the delay formula missed half a frame (fixed; factory exports keep 14).
   Streamed sharp e10: 25 ms in->out (factory 38.7 ms), encode 1.2% + decode 3.7% of real time at 2048-sample buffers
   (factory 1.7% + 4.0%), attack 0.74 streamed vs 0.59 offline; streamed tail_cut 3.06 vs 1.02 offline (open).
+- e20 sharp: attack 1.10, env20 5.99. e40 sharp: attack 0.40, tail_cut 1.32, env20 5.55, hf20 2.42, ltas 4.05. Two
+  problems seen in the spectrograms and per-band errors: (1) the hiss floor (~-70 dB, magnitudes ~1e-5) is missing,
+  below the magnitude loss's log epsilon 1e-5; (2) the decoder predicts smooth magnitudes (it can't know the random
+  fine structure of noise), and phase-locked smooth magnitudes buzz at the frame rate: +5.4 dB of envelope
+  modulation at 187.5 Hz (originals and factory ~0). Also a ~2 dB level deficit per band: log-L1 fits the median of
+  Rayleigh-distributed noise magnitudes, below their RMS.
+- Fix for (2), at playback only (phase is not learned), mode 'hybrid': coherent phase where the magnitude rises
+  locally by 3 dB (an onset, held for the 3 frames that overlap it) or on a tonal peak (8 dB over its surround, with
+  its main lobe); random phase elsewhere, x sqrt(n_fft / hop) for the incoherent overlap-add. Same e40 model, hybrid:
+  attack 0.53, tail_cut 0.92, env20 4.10, hf20 1.99, ltas 2.55, buzz +0.1 dB. Better than factory on everything.
+- CORRECTION to the phase oracle (2026-10-24 entry above): its random-phase take was 6 dB too quiet (random phases
+  overlap-add incoherently: hop / n_fft of the power), which inflated its env20 / tail_cut. Level-corrected oracle,
+  1024/256, p00-p03: percussion random attack 2.94, env20 3.90, tail_cut 0.57; hybrid 0.07 / 2.22 / 0.56; harbour
+  random 0.62 / 3.46, hybrid 0.33 / 2.59; drone random 0.35 / 3.05 / ltas 8.87, hybrid 0.11 / 1.57 / 5.11. Coherent
+  phase still wins clearly on attacks, env20 and ltas, but by less than the first table said.
+- Runs: percussion_stft stopped at e20 (factory features: attack 3.64 at e20, the features limit it; answered).
+  percussion_stft_sharp_eps (locked, eps 1e-7) stopped at start: replaced by percussion_stft_hybrid (sharp features,
+  eps 1e-7, hybrid phase in training too), 03:27-05:27. Coherence knob gain: exact sin(pi a)/(pi a) model, level
+  within ~1 dB over the knob.
