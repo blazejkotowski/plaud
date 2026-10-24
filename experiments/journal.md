@@ -595,3 +595,24 @@ tonal20 p00/p02 at 2 dB, env20, hf20, floor:
 Jitter scales with the weight; 0.3 recovers about 60% of the p00 deficit at no cost in tonal20/env20/hf20; 0.5 reaches the
 original on p00 at a hf20 cost. p01 (the smooth passage) roughens with any weight (0.86 -> 1.1-1.2 vs orig 0.65): the loss
 matches the batch average texture, not per passage. Clips (t2, t8) on the labelled page v5; awaiting the user's ear.
+
+### Phasiness: ear says texture loss not enough; new suspect = partials smeared in frequency (2026-10-24, 23:00)
+
+User: smoothed original (sm3) "a bit phasy but not the level" of the 2048 model; texture 0.5 at 8 dB "still doesn't
+solve it, and introduces noisy artefacts", though it removed some phasiness. So time smoothness is only part of it.
+
+peakshape.py (local maxima within 30 dB of the frame max; median -6 dB width, contrast to the deepest bin within +-8):
+
+| passage | ear | width orig -> e213 (tex 0.5) | contrast orig -> e213 (tex 0.5), dB |
+|---|---|---|---|
+| p00 | phasy | 3 -> 4 (6) | 23.1 -> 13.0 (11.7) |
+| p01 | fine | 2 -> 2 | 47.0 -> 40.2 |
+| p02 | phasy | 3 -> 8 (8) | 23.3 -> 11.5 (12.4) |
+| p03 | fine | 2 -> 2 | 54.0 -> 50.6 |
+
+The first measure that separates the phasy passages from the fine ones: on p00/p02 the decoder's partials are wider and
+the valleys between them half as deep (regression to the mean in frequency, closely spaced low partials). The texture
+loss leaves it (or widens p00). Probes (sharpen_probe.py): blur0.8_t8 = original power-smoothed over 0.8 bins (contrast
+13/14 dB, matches the decoder); sharp2_t2 = e213 mags with valleys expanded x2 below the +-8-bin max (contrast 27/28 dB on
+p00/p02). Compare page (original, 1024, 2048 e213 t2, texture 0.5 t8, blur, sharp):
+https://claude.ai/code/artifact/722ca2e2-0fdb-41f1-8108-8ca589ff877e
