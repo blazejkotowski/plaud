@@ -88,7 +88,6 @@ limits its tonal detail as well as the model; 7.20 is a gain of 2 dB, not a near
   at −0.6 / +0.1.
 - **Pure random phase on the same model:** no buzz (0.0), but ltas falls back to 9.18, factory's level.
 - **Stricter hybrid thresholds don't change it:** onset 6 dB, tonal 12 dB.
-- **Likely cause:** the coherent partials' levels wobble from frame to frame in the decoder output.
 - **Smoothing ruled out:** smoothing every bin's magnitude over time (except while it rises) left the buzz unchanged
   (+1.9 / +2.6 dB at coefficient 0.5) and cost env20. So it isn't level wobble.
 - **Next suspect:** the phase advance at partials. The frequency estimate from the magnitude slope (the Gaussian-window
@@ -124,8 +123,7 @@ originals sit near 0.
     factory.
   - 1.1 was picked on percussion and harbour as the single setting. Drone is the held-out set.
 
-Figures: `experiments/stft/fig_percussion_p01.png` and `experiments/stft/fig_harbour_p01.png` (spectrograms and 5 ms
-level).
+Figures: `experiments/stft/fig_{percussion,harbour,drone}_p01.png` (spectrograms and 5 ms level).
 
 - **Percussion:** the spectral synth keeps the hiss floor and the short clicks that factory smears, and its level
   curve sits on the original's.
@@ -181,8 +179,12 @@ level).
 
 ## Recommendations
 
-1. **Listen to the bench first**, especially the drone set for the buzz. If it agrees with the numbers, make StftSynth the factory synth for new models.
-   - Recipe: `make_configs.py stft_sharp` with grad_clip, exported with `--synth_set _phase_mode=3,_median_gain=1.1`.
+1. **Listen to the bench first**, especially the drone set for the buzz. If it agrees with the numbers, make StftSynth
+   the factory synth for new models.
+   - Recipe: `make_configs.py stft_sharp` (now with grad_clip 1.0), exported with
+     `--synth_set _phase_mode=3,_median_gain=1.1`.
+   - The percussion and harbour models were trained before the spectral-convergence floor and the clipping existed.
+     Drone was trained with both.
    - Better: make hybrid phase and median gain 1.1 the StftSynth defaults, so exports need no flag. Not done tonight,
      so the trained checkpoints stay as they were measured.
 2. **Train priors for the new models.** The discrete prior and the export path are unchanged; only the synth differs.
