@@ -359,3 +359,7 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
 - Export with `--synth_set _phase_mode=3` (hybrid playback on the locked-trained model): streams, ~27 ms in->out,
   encode 1.2% + decode 4.0% of real time at 2048-sample buffers. Streamed p01: attack 1.10, tail_cut 0.92, env20 3.98
   (offline 0.34 / 0.70 / 3.77; factory offline 2.77 / 1.54 / 5.59).
+- 04:03: percussion_stft_hybrid e40: attack 0.52, tail_cut 1.57, env20 4.31, hf20 2.28, ltas 2.94 vs sharp e40 with
+  hybrid playback 0.46 / 0.91 / 4.06 / 1.97 / 2.57, and ~15% slower per epoch: stopped. Recipe for harbour and drone:
+  stft_sharp (locked phase in training, eps 1e-5), hybrid at playback/export. harbour_stft_sharp 04:04-06:04; drone
+  queued after percussion_stft_sharp ends (~04:44).
