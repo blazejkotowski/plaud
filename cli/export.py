@@ -302,7 +302,10 @@ class ScriptedDDSP(nn_tilde.Module):
     self.feat_smooth = max(smooth)
     self.has_feature_stats = len(feats) > 0
     hop = int(feats[0].get('librosa_defaults', {}).get('hop_length', 512)) if feats else 512
-    self.enc_delay = int(round((frame - hop / 2) / ratio)) if feats else 0
+    # training's linear resampling puts feature frame n at control frame (n + 0.5) hop / ratio - 0.5 and its window
+    # ends at n hop + frame; a streamed frame j's window ends at (j + 1) ratio: so the lag is (frame - hop / 2) / ratio
+    # - 0.5 frames (13.5 -> 14 at 2048 / 512 / 128, as before; exactly 3 at 1024 / 256 / 256, where 4 was a frame off)
+    self.enc_delay = int(round((frame - hop / 2) / ratio - 0.5)) if feats else 0
 
     hidden = enc._hidden_state if enc is not None else torch.zeros(1, 1, 1)
     self.register_buffer('_enc_audio', torch.zeros(1, self.enc_ctx), persistent=False)
@@ -1350,6 +1353,8 @@ if __name__ == '__main__':
                            'each band\'s random envelope (less phasy). See ddsp/synths/rebake.py.')
   parser.add_argument('--no_postnet', dest='no_postnet', action='store_true', default=False,
                       help='Do not attach a post-net even if one exists under --config.')
+  parser.add_argument('--no_prior', dest='no_prior', action='store_true', default=False,
+                      help='Export the synth with a FakePrior (no prior trained yet, e.g. to test a new synth)')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
                       help='Skip the dataset feature statistics: no "controls" in <output>.json, and encode() '
                            'outputs zero features. They let encode() and hosts put new audio into the trained '
@@ -1391,6 +1396,9 @@ if __name__ == '__main__':
     print(f"[config={config.config}] kind={config.prior_kind} model_dir={config.model_directory} "
           f"prior_dir={config.prior_directory} compressor={config.compressor_checkpoint} "
           f"target_fs={config.target_fs} out={config.output_path}")
+
+  if config.no_prior:
+    config.prior_directory = None
 
   # Fallbacks / validation when running without --config.
   if config.prior_kind is None:

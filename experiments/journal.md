@@ -312,3 +312,24 @@ factory model on env20 and tail_cut; with RTPGHI phase it is near-transparent, a
 factory output doesn't help: its magnitudes are already smeared. So the ceiling of a random-phase synth is low, and a
 magnitude decoder + RTPGHI has a much higher one; whether a decoder can reach it is the open question. Bench:
 https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
+
+## 2026-10-24 night: StftSynth (goal: magnitude decoder + RTPGHI phase, far better than factory by 10:00)
+
+- `ddsp/synths/stft_synth.py`: the decoder gives 513 bin magnitudes per 256-sample frame. Phase is rebuilt by a
+  vectorised phase-locked RTPGHI: peaks integrate in time, other bins lock to their nearest peak through the
+  frequency direction, no lookahead. Then iSTFT overlap-add. Oracle (original magnitudes in, p00-p03): percussion
+  attack 0.05, env20 1.87, ltas 1.58 (heap RTPGHI 0.02 / 1.47 / 1.18); harbour env20 2.20; drone env20 1.37. An
+  'anchor' mode (onset frames locked to the loudest bin) gave no gain. ~1% of real time on one CPU core.
+- Streams: TorchScript ok; block-by-block equals offline shifted by n_fft/2 (max diff 4e-3, from the random phase of
+  quiet bins). The phase is wrapped every frame (float32 over long sessions). Bends (roll/stretch/warp/limit) on the
+  bins; waveshaping = coherence knob (share of random phase).
+- Training: aux loss on the predicted magnitudes (log L1 + spectral convergence against the target STFT) + the
+  factory MRSTFT on the rendered audio (phase without gradient). Runs (2 h each, side by side, PLANC stopped 02:43):
+  percussion_stft (factory features 2048/512, latent smoothing 65 = the factory's 0.34 s) and percussion_stft_sharp
+  (features 1024/256, no latent smoothing). The first run of percussion_stft hit CUDA OOM at startup (PLANC's memory
+  not yet freed); restarted 02:45:50. Both run ~45 s/epoch, as the factory synth alone.
+- e10: stft attack 6.10 / env20 10.23; stft_sharp attack 1.84 / env20 6.35 (factory e160: 5.03 / 5.52).
+- Export: `cli.export --no_prior` (new flag, FakePrior) to test a synth with no prior trained. encode() streaming had
+  the latents one frame late at 1024/256/256: the delay formula missed half a frame (fixed; factory exports keep 14).
+  Streamed sharp e10: 25 ms in->out (factory 38.7 ms), encode 1.2% + decode 3.7% of real time at 2048-sample buffers
+  (factory 1.7% + 4.0%), attack 0.74 streamed vs 0.59 offline; streamed tail_cut 3.06 vs 1.02 offline (open).
