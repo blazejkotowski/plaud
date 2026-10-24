@@ -449,3 +449,4 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   Queued (experiments/stft/queue_adv10.sh, after the first fine-tunes stop at ~12:36): two 1 h runs from the final
   adversarial checkpoint (warm D), gen and fm weights 0.1 (x10): adv10 at G LR 1e-5, adv10lr at G LR 1e-4 (rewritten
   in the copied checkpoint's optimizer and plateau state). Same pre/post bench after.
+  User: "just decide one ... learning rate should be fine to try" -> only adv10lr (weights 0.1, G LR 1e-4), 1 h.
