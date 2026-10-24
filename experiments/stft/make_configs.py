@@ -25,6 +25,9 @@ RECIPES = {
   "stft_hybrid512": ((512, 128), 1, 512, 128, 1.0, 1e-7, "hybrid"),
   # env20 is mostly the bands below 200 Hz, 4 of 513 bins in a flat magnitude loss: weight the bins per octave
   "stft_hybrid_log": ((1024, 256), 1, 1024, 256, 1.0, 1e-7, "hybrid", "log"),
+  # hybrid in training was behind locked training + hybrid playback: the same two ideas on stft_sharp
+  "stft_sharp_log": ((1024, 256), 1, 1024, 256, 1.0, 1e-5, "locked", "log"),
+  "stft_sharp512": ((512, 128), 1, 512, 128, 1.0, 1e-5, "locked"),
 }
 
 
