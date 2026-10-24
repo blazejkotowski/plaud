@@ -400,3 +400,6 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   when drone stopped, into the same directory. One killed at 05:48; the survivor (started 05:30, ends ~07:30) overwrites
   the shared checkpoints from here on, so its e10 is unreliable but its later checkpoints and last.ckpt are its own.
   05:30-06:05 three runs shared the GPU (harbour's last half hour, 512, drone).
+- 06:05-06:19 three stray copies of the dropped percussion_stft_sharp_log run (the same "dead" waiters, waiting on
+  harbour) trained beside 512 and drone; all three killed at 06:19 (dir kept as *_log_aborted). So 512 and drone lost
+  GPU share 05:30-06:19 (3-5 trainings at once). All waiter processes now accounted for.
