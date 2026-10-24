@@ -22,8 +22,14 @@
     {
      "id": "percussion_stft_sharp_last_hm11",
      "name": "Spectral synth",
-     "sub": "2 h, hybrid phase",
+     "sub": "1024/256, 2 h, hybrid phase",
      "dir": "/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_sharp/last_hm1.1"
+    },
+    {
+     "id": "percussion_stft_sharp512_last_hm11",
+     "name": "Spectral synth, low latency",
+     "sub": "512/128, 2 h shared, hybrid phase",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_sharp512/last_hm1.1"
     }
    ]
   },
@@ -46,8 +52,32 @@
     {
      "id": "harbour_stft_sharp_last_hm11",
      "name": "Spectral synth",
-     "sub": "2 h, hybrid phase",
+     "sub": "1024/256, 2 h, hybrid phase",
      "dir": "/home/btadeusz/code/plaud/experiments/stft/results/harbour_stft_sharp/last_hm1.1"
+    }
+   ]
+  },
+  {
+   "id": "drone_sampled",
+   "title": "Drone",
+   "passages": [
+    "p00",
+    "p01",
+    "p02",
+    "p03"
+   ],
+   "takes": [
+    {
+     "id": "factory",
+     "name": "Factory model",
+     "sub": "noise bands, epoch 160 (2 h)",
+     "dir": "/home/btadeusz/code/plaud/experiments/styles/results/drone_sampled/base/e160"
+    },
+    {
+     "id": "drone_sampled_stft_sharp_last_hm11",
+     "name": "Spectral synth",
+     "sub": "1024/256, 2 h, hybrid phase",
+     "dir": "/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_sharp/last_hm1.1"
     }
    ]
   },

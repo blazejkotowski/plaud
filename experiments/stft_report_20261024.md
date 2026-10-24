@@ -7,7 +7,11 @@ training time, plus streaming in nn~ with ≤ 30 ms latency and bends that still
 
 ## Verdict
 
-DRONE_VERDICT
+**Met on all three sets, by aligned.py, with one open issue: a mild frame-rate buzz on drone.**
+
+- Same data, controls budget and 2 h of training as factory.
+- Every set beats factory on attack, tail_cut, env20, dyncorr, hf20 and ltas.
+- The one shortfall is floor on harbour and drone, which stays inside the 0.5 dB allowance.
 
 - **Percussion:** every target met, and better than factory on every measure.
   - Attack 0.21 (factory 5.03), env20 3.73 (5.52), tail_cut 0.90 (1.23), tail_long 0.18 (5.37).
@@ -17,6 +21,11 @@ DRONE_VERDICT
 - **Streaming:** in nn~ on one CPU thread, at 1.2% (encode) + 4.1% (decode) of real time with 2048-sample buffers.
   - In-to-out delay is 23–27 ms (factory: 38.7 ms measured the same way).
   - The bends work through the nn~ attributes.
+- **Drone (held-out for the playback setting):** env20 3.66 (5.52), ltas 7.20 (9.18), tail_cut 0.86 (2.90).
+  - Floor is 0.17 dB worse.
+  - Open issue: a +2 dB frame-rate buzz, from the coherent tonal bins (details below).
+- **Low-latency 512/128 model:** in-to-out delay 12.8 ms. It also beats factory on every percussion measure, with only
+  ~73 epochs on a shared GPU.
 - **Blind bench:** https://claude.ai/code/artifact/b5086a71-6167-4dd3-b8ef-e58bc29e9f61. It's the real test; the
   numbers here are only aligned.py.
 
@@ -67,7 +76,21 @@ Playback for every row: hybrid phase, median gain 1.1, the final checkpoint afte
 | percussion | spectral | **0.21** | **0.90** | **0.18** | **3.73** | **0.07** | **1.66** | **0.12** | **1.96** | +0.3 |
 | harbour | factory | 0.96 | 2.43 | 0.57 | 5.48 | 0.59 | 5.37 | **0.29** | 6.77 | +1.3 |
 | harbour | spectral | **0.59** | **1.41** | **0.26** | **3.98** | **0.47** | **2.65** | 0.46 | **2.77** | +0.6 |
-DRONE_ROWS
+| drone | factory | 0.53 | 2.90 | 0.11 | 5.52 | 0.56 | 5.04 | **0.66** | 9.18 | −0.6 |
+| drone | spectral | **0.26** | **0.86** | **0.09** | **3.66** | **0.37** | **3.60** | 0.83 | **7.20** | +1.9 |
+| percussion | spectral 512/128 | **0.11** | **0.80** | **0.13** | **3.94** | **0.08** | **1.55** | **0.09** | **2.60** | +0.5 (at 375 Hz) |
+
+Drone's ltas has an oracle ceiling of 5.11: hybrid phase on the original magnitudes at 1024/256. So bin resolution
+limits its tonal detail as well as the model; 7.20 is a gain of 2 dB, not a near-perfect result.
+
+**Drone buzz.**
+- **Measurements:** +1.9 dB (2–4 kHz) and +2.3 dB (6–10 kHz) at 187.5 Hz. The originals sit at 0.2 / −0.1, factory
+  at −0.6 / +0.1.
+- **Pure random phase on the same model:** no buzz (0.0), but ltas falls back to 9.18, factory's level.
+- **Stricter hybrid thresholds don't change it:** onset 6 dB, tonal 12 dB.
+- **Likely cause:** the coherent partials' levels wobble from frame to frame in the decoder output.
+- **Fix to try:** smooth the tonal bins' magnitudes over time. That needs a frame of lookahead (+5 ms) or a
+  training-side penalty. Listen to the drone set in the bench before judging.
 
 Buzz is the envelope modulation at the 187.5 Hz frame rate, in dB against its neighbourhood, in the 2–4 kHz band;
 originals sit near 0.
@@ -126,7 +149,13 @@ level).
 - **Export command:** `cli.export --config configs/research_stft/<set>_stft_sharp.yaml --synth_set
   _phase_mode=3,_median_gain=1.1` (add `--no_prior` until a prior is trained).
 
-LATENCY512
+**Low latency, 512/128** (`percussion_stft_sharp512`, features 512/128):
+- Trained 05:30–07:30 beside 2–5 other runs, ~73 epochs.
+- Exports and streams at 1.4% + 5.5% of real time (2048 buffers), 2.8% + 9.3% at 512.
+- In-to-out delay 12.8 ms (theory: 3 × 128 + 256 samples = 13.3 ms).
+- Scores in the table above: better than factory on every measure, though behind the 1024 model on env20 and ltas.
+- It's the one to try if the plugin's latency matters more than the last dB of spectral detail. Bins are 94 Hz wide,
+  so low tones will lose more than percussion does.
 
 ## Problems hit (all in the journal)
 
@@ -143,7 +172,7 @@ LATENCY512
 
 ## Recommendations
 
-1. **Listen to the bench first.** If it agrees with the numbers, make StftSynth the factory synth for new models.
+1. **Listen to the bench first**, especially the drone set for the buzz. If it agrees with the numbers, make StftSynth the factory synth for new models.
    - Recipe: `make_configs.py stft_sharp` with grad_clip, exported with `--synth_set _phase_mode=3,_median_gain=1.1`.
    - Better: make hybrid phase and median gain 1.1 the StftSynth defaults, so exports need no flag. Not done tonight,
      so the trained checkpoints stay as they were measured.
