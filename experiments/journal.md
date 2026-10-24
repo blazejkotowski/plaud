@@ -629,3 +629,14 @@ User: only hi_orig (model < 500 Hz, original above) is "a clear improvement"; lo
 is above 500 Hz and not static balance. airy_probe2.py, all keeping the model below 500 Hz: mid_orig (original at
 500-2000 only), top_orig (original above 2 kHz only), env_orig (original's third-octave band levels per frame on the
 model's fine structure), fine_orig (the model's band levels on the original's fine structure). Compare page v4.
+User: the range is 2 kHz+ (top_orig) and the property is the fine detail (fine_orig), not the band levels over time.
+finestats.py on the magnitudes, 2-16 kHz, normalised by the third-octave band level (orig / e213 mags): p00 spread 7.5 /
+4.1 dB, frame corr 0.83 / 0.99, bin corr 0.53 / 0.77; p02 6.0 / 2.4, 0.72 / 0.98, 0.36 / 0.76; p01, p03 (fine, tonal up
+there) close. The decoder's detail above 2 kHz is a frozen, smooth mean. Long-term spectrum, broadband modulation and
+envelope kurtosis do not separate airy from heavy. On the rendered audio the random phase restores spread and frame
+correlation, but the neighbouring-bin correlation stays low: p00 original 0.53, fine_orig (airy) 0.51, e213 0.40,
+env_orig (heavy) 0.41; p02 0.36 / 0.35 / 0.33 / 0.33 (small). Random phase per frame over 8 overlapping frames is
+finer-grained than real noise.
+noise_detail.py: the bins hybrid would randomise, above 2 kHz, take the complex STFT of real white noise (unit RMS)
+times the decoder's magnitude and median_gain; level unchanged. Output bin corr 0.57 / 0.49 (overshoots), spread
+9.0 / 7.3. Compare page v5: original, e213, fine_orig (target), noise detail; all four passages.

@@ -39,7 +39,7 @@ def band_level(m, f):
 
 def main():
   syn = StftSynth(n_fft=2048, phase="hybrid", tonal_db=2.0, median_gain=1.1, device="cpu")
-  for p in ["p00", "p02"]:
+  for p in ["p00", "p01", "p02", "p03"]:
     m = np.load(os.path.join(MAGS, f"{p}_mag.npy")).reshape(1025, -1)
     x, fs = sf.read(os.path.join(MAGS, f"{p}_orig.wav"), dtype="float32")
     x = x if x.ndim == 1 else x.mean(1)
