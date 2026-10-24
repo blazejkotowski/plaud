@@ -492,3 +492,23 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   same load); delay +10.7 ms (synth latency n_fft/2).
 - 15:26 the control continued to a 2 h total (drone_sampled_stft_sharp2048, from 2048q_c epoch 64, 45 min elapsed);
   after_2048.sh scores it at ~16:41. Then a pre/post blind bench (1024 e121 vs 2048).
+
+### 2026-10-24 17:05: 2048 drone run, 2 h total (epoch 213), scored
+
+tonal20 p00–p03 (lower is better) plus the aligned metrics, with the hybrid playback `_median_gain=1.1` and these thresholds:
+
+| take | p00 | p01 | p02 | p03 | env20 | hf20 | floor | ltas |
+|---|---|---|---|---|---|---|---|---|
+| 1024 e121, hybrid (the bench baseline) | 8.6 | 1.0 | 7.5 | 1.5 | 3.66 | 3.60 | 0.83 | 7.20 |
+| 2048 e213, hybrid 8 dB | 6.25 | 0.43 | 5.82 | 0.13 | 3.09 | 3.14 | 0.98 | 5.54 |
+| 2048 e213, hybrid 2 dB (`_tonal=0.23`) | 4.20 | 0.31 | 4.77 | 0.09 | 3.06 | 3.15 | 0.97 | 5.78 |
+| 2048 e213, hybrid 1 dB | 4.06 | 0.30 | 4.55 | 0.11 | 3.07 | 3.18 | 0.95 | 5.96 |
+| 2048 e213, locked | 3.14 | 0.20 | 3.59 | 0.08 | 3.49 | 3.40 | 0.90 | 7.12 |
+
+- The 2 dB threshold halves p00's gap and cuts p02's by more than a third. p01 and p03 also improved. env20, hf20 and ltas
+  are all better than 1024; floor is slightly worse (0.97 vs 0.83).
+- Fully locked phase scores best on tonal20 but loses on env20 and ltas.
+- I picked 2048 with the 2 dB threshold for the bench. Blind bench `stft-drone-2048-2026-10-24` (spec
+  `experiments/stft/bench_2048_spec.json`): https://claude.ai/code/artifact/aa6087d0-ab30-479b-b832-2fc4eff9d7aa.
+  Waiting on the user's ratings.
+- PLANC queue restarted at the end of the run (planc_queue.sh running).

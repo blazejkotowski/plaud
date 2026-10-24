@@ -1,0 +1,5 @@
+{"name": "stft-drone-2048-2026-10-24", "title": "Drone Resolution Bench",
+ "intro": "The drone spectral synth at its old resolution (1024-point frames) and at double resolution (2048-point frames, finer frequency bins for low, closely spaced partials), both 2 h of training. Four 16 s passages, two blind takes in a different order per passage. Rate each against the original (0 = unrelated or broken, 100 = indistinguishable), listening especially to whether passages 1 and 3 keep their harmony instead of turning into noise, and whether 2 and 4 stay as good. Tick the faults you hear.",
+ "sets": [{"id": "drone_sampled", "title": "Drone", "passages": ["p00", "p01", "p02", "p03"], "takes": [
+  {"id": "n1024", "name": "1024 frames", "sub": "epoch 121, 2 h, hybrid phase", "dir": "/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_sharp/last_hm1.1"},
+  {"id": "n2048", "name": "2048 frames", "sub": "epoch 213, 2 h, hybrid phase with 2 dB tonal threshold", "dir": "/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_sharp2048/final_t2"}]}]}
