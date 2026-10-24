@@ -1,0 +1,52 @@
+"""configs/research_stft/<set>_<recipe>.yaml from a set's factory config (the baseline it is compared with): the
+StftSynth recipe applied, everything else (data, features, latents, decoder, losses) as the factory trained it.
+
+  python experiments/stft/make_configs.py RECIPE SET [SET ...]
+"""
+
+import copy
+import os
+import sys
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FACTORY = {"percussion": "configs/research_hires/percussion_base.yaml", "harbour": "configs/factory3/04_harbour_nosilence.yaml",
+           "drone_sampled": "configs/factory2/04_drone_sampled_nosilence.yaml"}
+# recipe -> (features frame/hop or None for the factory's, latent smoothing kernel, n_fft, hop, aux magnitude loss weight,
+#            its log epsilon)
+RECIPES = {
+  "stft": (None, 65, 1024, 256, 1.0, 1e-5),
+  "stft_sharp": ((1024, 256), 1, 1024, 256, 1.0, 1e-5),
+  # the noise floor (~-70 dB, magnitudes ~1e-5) was below the log loss's epsilon: missing hiss, cut tails
+  "stft_sharp_eps": ((1024, 256), 1, 1024, 256, 1.0, 1e-7),
+}
+
+
+def make(recipe, st):
+  feat, smooth, n_fft, hop, mag, eps = RECIPES[recipe]
+  c = yaml.safe_load(open(os.path.join(ROOT, FACTORY[st])))
+  c = copy.deepcopy(c)
+  c["experiment"] = {"name": f"stft_{st}_{recipe}", "training_dir": "training/research"}
+  m = c["model"]
+  m["resampling_factor"] = hop
+  m["decoder_temporal_stride"] = 1
+  m["latent_smoothing_kernel"] = smooth
+  m["synths"] = [{"type": "StftSynth", "params": {"n_fft": n_fft, "phase": "locked", "mag_loss_weight": mag, "mag_eps": eps}}]
+  if feat:
+    for f in m["control_space"]:
+      if f["source"] == "feature":
+        f["params"]["frame_length"], f["params"]["hop_length"] = feat
+  c["trainer"]["max_epochs"] = 10000
+  c["trainer"]["max_time"] = "00:02:00:00"
+  c["trainer"]["save_every_n_epochs"] = 10
+  out = os.path.join(ROOT, f"configs/research_stft/{st}_{recipe}.yaml")
+  hdr = (f"# StftSynth recipe '{recipe}' (experiments/stft/make_configs.py) on {FACTORY[st]}, the factory config of the\n"
+         f"# baseline it is compared with; 2 h wall clock as the factory synth's training. 2026-10-24 night.\n")
+  open(out, "w").write(hdr + yaml.safe_dump(c, sort_keys=False))
+  print(out)
+
+
+if __name__ == "__main__":
+  for st in sys.argv[2:]:
+    make(sys.argv[1], st)
