@@ -403,3 +403,10 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
 - 06:05-06:19 three stray copies of the dropped percussion_stft_sharp_log run (the same "dead" waiters, waiting on
   harbour) trained beside 512 and drone; all three killed at 06:19 (dir kept as *_log_aborted). So 512 and drone lost
   GPU share 05:30-06:19 (3-5 trainings at once). All waiter processes now accounted for.
+- 06:35 harbour final (last, 2 h): with median gain 1.2011: attack 0.64, tail_cut 1.09, tail_long 0.49, env20 3.97,
+  dyncorr 0.48, hf20 2.42, floor 0.82, ltas 2.54 -- floor 0.53 dB worse than factory (0.29), over the goal's 0.5.
+  The median gain trades floor against the rest (it lifts the quiet moments too): harbour last, gain 1.0 / 1.1 / 1.2011:
+  floor 0.22 / 0.46 / 0.82, env20 4.07 / 3.98 / 3.97, ltas 3.14 / 2.77 / 2.54, tail_cut 1.84 / 1.41 / 1.09. Percussion
+  last with 1.1: attack 0.21, tail_cut 0.90, tail_long 0.18, env20 3.73, dyncorr 0.07, hf20 1.66, floor 0.12, ltas 1.96
+  -- better than factory on every measure, floor included. Playback setting from here: median gain 1.1 (1.2011 is
+  the pure-noise Rayleigh value; 1.1 picked on percussion + harbour, so drone is the held-out check).
