@@ -171,6 +171,7 @@ def main(cfg: DictConfig) -> None:
     adv_ndf=int(getattr(cfg.adversarial, 'ndf', 4)),
     adv_disc_update_every=int(getattr(cfg.adversarial, 'disc_update_every', 5)),
     ddsp_min_lr=float(getattr(cfg.model, 'min_lr', 0.0)),
+    grad_clip=float(getattr(cfg.model, 'grad_clip', 0.0)),
     **_silence_kwargs(getattr(cfg, 'silence', None)),
     n_styles=n_styles,
     style_dim=int(getattr(cfg.model, 'style_dim', 16)),

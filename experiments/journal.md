@@ -390,3 +390,13 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   harbour (~06:05-08:05).
 - 05:05 harbour e60, hybrid + median: attack 0.65, tail_cut 1.48, tail_long 0.33, env20 4.20, dyncorr 0.49, hf20 1.99,
   floor 0.68, ltas 2.45 (factory 0.96 / 2.43 / 0.57 / 5.48 / 0.59 / 5.37 / 0.29 / 6.77).
+- 05:47 the restarted drone (SC fix) showed a train spike (max recons 246 at e9) and the same val turn-up at e10 as the
+  diverged run (which stepped down at e11 / e17 / e24 into silence). Not only the aux SC: single-batch spikes on drone's
+  near-silent stretches (MRSTFT's own SC has no floor either). Added opt-in gradient-norm clipping to the plain DDSP
+  step (`model.grad_clip`, default 0 = unchanged for every existing config; the adversarial step already clipped at
+  1.0) and set grad_clip 1.0 in the StftSynth configs from make_configs. Drone restarted 05:48 (attempt 2 kept as
+  *_diverged2).
+- Mishap: two of my earlier queue waiters (thought dead) were alive and both started percussion_stft_sharp512 at 05:30
+  when drone stopped, into the same directory. One killed at 05:48; the survivor (started 05:30, ends ~07:30) overwrites
+  the shared checkpoints from here on, so its e10 is unreliable but its later checkpoints and last.ckpt are its own.
+  05:30-06:05 three runs shared the GPU (harbour's last half hour, 512, drone).

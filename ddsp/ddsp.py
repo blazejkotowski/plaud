@@ -151,6 +151,7 @@ class DDSP(L.LightningModule):
                adv_ndf: int = 4,
                adv_disc_update_every: int = 5,
                ddsp_min_lr: float = 0.0,
+               grad_clip: float = 0.0,
                silence_enabled: bool = False,
                silence_aug_prob: float = 0.3,
                silence_ramp_s: Tuple[float, float] = (0.05, 0.2),
@@ -198,6 +199,7 @@ class DDSP(L.LightningModule):
     self._adv_fm_weight = float(adv_fm_weight)
     self._adv_disc_update_every = max(1, int(adv_disc_update_every))
     self._ddsp_min_lr = float(ddsp_min_lr)
+    self._grad_clip = float(grad_clip)   # > 0: gradient-norm clipping in the plain (non-adversarial) step
     # Silence regularisation (optional, for percussive models): loudness 0 must decode to silence.
     #  - gain envelopes: some chunks get smooth fades / gaps, applied to the audio AND multiplied
     #    into the loudness feature, so the data itself pairs loudness 0 with silence;
@@ -728,6 +730,8 @@ class DDSP(L.LightningModule):
       self.toggle_optimizer(opt_ddsp)
       opt_ddsp.zero_grad(set_to_none=True)
       self.manual_backward(ddsp_loss)
+      if self._grad_clip > 0.0:
+        self.clip_gradients(opt_ddsp, gradient_clip_val=self._grad_clip, gradient_clip_algorithm="norm")
       opt_ddsp.step()
       sched_ddsp.step(ddsp_loss)
       self.untoggle_optimizer(opt_ddsp)

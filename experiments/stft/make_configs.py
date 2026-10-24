@@ -39,6 +39,8 @@ def make(recipe, st):
   m = c["model"]
   m["resampling_factor"] = hop
   m["decoder_temporal_stride"] = 1
+  # drone diverged twice without it (single-batch spikes on near-silent stretches drove the decoder into silence)
+  m["grad_clip"] = 1.0
   m["latent_smoothing_kernel"] = smooth
   m["synths"] = [{"type": "StftSynth", "params": {"n_fft": n_fft, "phase": phase, "mag_loss_weight": mag, "mag_eps": eps}}]
   if rest:

@@ -45,6 +45,7 @@ model:
       n_fft: 1024
       phase: locked
       mag_loss_weight: 1.0
+      mag_eps: 1.0e-05
   latent_smoothing_kernel: 1
   decoder_gru_layers: 2
   decoder_temporal_stride: 1
@@ -55,6 +56,7 @@ model:
     target: 0.001
     start_epoch: 30
     end_epoch: 50
+  grad_clip: 1.0
 losses:
 - type: MRSTFT
   weight: 1.0
