@@ -455,3 +455,21 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   hf20 3.19 (3.60), ltas 7.19 (7.20), but floor 1.03 (0.83) and tail_long 0.23 (0.09); buzz +1.7/+2.5 dB. The first
   adversarial run had decayed to G LR 1e-6 at step ~59.9k and 1e-7 at ~74.9k (per-step plateau), hence "did nothing".
   Bench v2 (pre vs adv10lr, fresh ratings key): https://claude.ai/code/artifact/c88c758d-4a1c-4d48-93f7-698bace7d97d
+
+## 2026-10-24 afternoon: drone tonality (autonomous; user away)
+- User on the x10 adversarial A/B: "didn't help much ... passage 2 and 4 are very much fine ... much higher frequency
+  range. Passages 1 and 3 sounds like broadband noise with a hint of harmony while the original is quite harmonic ...
+  something related to low frequencies, but maybe it also has to do with phases". Asked for a metric for it, optimise
+  against it while keeping p01/p03 as they are, short tests before long training.
+- Analysis: p00/p02 hold their energy under 500 Hz in partials 10-100 Hz apart (94/185/196 Hz ...); p01/p03 sit at
+  500-2000 Hz with partials 40-50 dB above the floor. At 1024 the bins are 46.9 Hz wide.
+- Metric experiments/tonal/tonal.py, tonal20: fine-spectrogram (16384) peak contrast deficit at the original's peaks,
+  capped at 20 dB. Uncapped it did not separate good from bad passages; capped it matches the ear: spectral synth p00
+  8.6, p01 1.0, p02 7.5, p03 1.5; factory p00 4.9 (rated higher there).
+- Oracle (experiments/tonal/oracle.py; the original's own magnitudes through StftSynth), tonal20 p00..p03:
+  1024 hybrid 6.6 0.5 6.4 0.8; 1024 locked 4.0 0.3 5.4 0.6; 1024 random 10.7 all; 2048 hybrid 3.6 0.0 3.3 0.0;
+  2048 locked 0.8 0.0 0.9 0.0; 4096 locked 0.1 0.0 0.1 0.0; 2048 hybrid with the tonal threshold at 2 dB 1.4 0.0 1.6
+  0.0 (4 dB: 1.8 1.7). So most of the model's loss is the 1024 synth itself, phase rebuild included, not the decoder:
+  no loss or adversarial term can fix it. 1024 hybrid with a 4 dB threshold only reaches 4.8 / 5.6.
+- 14:04 short test: recipe stft_sharp2048 (synth 2048/256, features as before), drone, 25 min
+  (drone_sampled_stft_sharp2048q). Baseline: the 1024 run's e20 hybrid: tonal20 p00..p03 10.7 2.2 7.7 1.8.

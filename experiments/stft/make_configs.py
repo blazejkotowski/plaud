@@ -28,6 +28,9 @@ RECIPES = {
   # hybrid in training was behind locked training + hybrid playback: the same two ideas on stft_sharp
   "stft_sharp_log": ((1024, 256), 1, 1024, 256, 1.0, 1e-5, "locked", "log"),
   "stft_sharp512": ((512, 128), 1, 512, 128, 1.0, 1e-5, "locked"),
+  # drone p00/p02 (partials under 500 Hz, 10-100 Hz apart) came out as noise: even the original's own magnitudes lose
+  # 6.5 dB of tonal20 at 1024 with hybrid phase, 0.8 at 2048 locked (experiments/tonal/oracle.py)
+  "stft_sharp2048": ((1024, 256), 1, 2048, 256, 1.0, 1e-5, "locked"),
 }
 
 
