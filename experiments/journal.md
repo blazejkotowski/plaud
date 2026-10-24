@@ -625,3 +625,7 @@ Both mono (not stereo width). Per octave, e213 t2 vs original (p00 / p02): above
 (-1.5/-0.7/-2.3 on p02); within-band spectral flatness at 60-125 Hz 0.31 vs 0.75 (p00), 0.56 vs 0.70 (p02): the
 original's low drone is noise-like narrowband, the model's is cleaner tones. airy_probe.py splices at 500 Hz
 (lo_orig, hi_orig) and an oracle EQ to the original's long-term spectrum (eq), all at 2 dB; on the compare page v3.
+User: only hi_orig (model < 500 Hz, original above) is "a clear improvement"; lo_orig and eq are not. So the heaviness
+is above 500 Hz and not static balance. airy_probe2.py, all keeping the model below 500 Hz: mid_orig (original at
+500-2000 only), top_orig (original above 2 kHz only), env_orig (original's third-octave band levels per frame on the
+model's fine structure), fine_orig (the model's band levels on the original's fine structure). Compare page v4.
