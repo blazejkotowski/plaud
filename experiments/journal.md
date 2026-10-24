@@ -473,3 +473,13 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   no loss or adversarial term can fix it. 1024 hybrid with a 4 dB threshold only reaches 4.8 / 5.6.
 - 14:04 short test: recipe stft_sharp2048 (synth 2048/256, features as before), drone, 25 min
   (drone_sampled_stft_sharp2048q). Baseline: the 1024 run's e20 hybrid: tonal20 p00..p03 10.7 2.2 7.7 1.8.
+- 14:30 2048 short test done (48 epochs in 25 min, alone). tonal20 p00..p03 at equal epochs, hybrid playback:
+  e40 1024 9.9 1.2 8.9 1.5 vs 2048 8.9 0.6 6.1 0.2; 2048 with the tonal threshold at 2 dB (_tonal=0.23) 5.6 0.6 5.4
+  0.2, 4 dB 6.6 5.4. Buzz none (2048 -0.1 / -3.1 dB vs 1024 -1.4 / +0.7). Floor 1.5 vs 1.2. Oracle 2048 at 2 dB is
+  1.4 / 1.6, so the decoder's low peaks are now the gap. Oracle on percussion/harbour (SET=...): 2048 at 2 dB is as good
+  as 1024 hybrid or better there too (percussion attack 0.10 vs 0.09, env20 1.43 vs 2.24).
+- 14:47 three 20 min fine-tunes from 2048q last.ckpt (epoch 48), side by side: _c control, _log (mag_weighting log),
+  _long (+ MRSTFT 8191/4099). _long first failed: DDSP._construct_mrstft_loss ignored its fft_sizes (hard-coded default
+  list; every existing config passes that same list, so the fix changes none of them). Fixed, _long relaunched 1 min
+  later. The first run.sh wrapper was SIGKILLed (its TERM trap would restart PLANC under _long);
+  experiments/tonal/after_2048ft.sh restarts PLANC and scores when all three end. run.sh: NO_EVAL=1 skips its evals.

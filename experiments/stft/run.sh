@@ -29,6 +29,7 @@ done
 wait
 echo "$(date) training done"
 [ -n "$NO_HOLD" ] || release
+[ -n "$NO_EVAL" ] && { echo "$(date) stft finished (NO_EVAL)"; exit 0; }
 
 for v in $runs; do
   set=${v%_stft*}

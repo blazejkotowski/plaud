@@ -19,8 +19,9 @@ import aligned  # noqa: E402
 import tonal  # noqa: E402
 from ddsp.synths.stft_synth import StftSynth  # noqa: E402
 
-SRC = os.path.join(ROOT, "experiments/stft/results/drone_sampled_stft_sharp/last_hm1.1")
-OUT = os.path.join(HERE, "results", "oracle")
+SET = os.environ.get("SET", "drone_sampled")                                  # SET=percussion ... for the other sets
+SRC = os.path.join(ROOT, f"experiments/stft/results/{SET}_stft_sharp/last_hm1.1")
+OUT = os.path.join(HERE, "results", "oracle" if SET == "drone_sampled" else f"oracle_{SET}")
 PASSAGES = ["p00", "p01", "p02", "p03"]
 DEFAULT = ["1024:hybrid", "1024:locked", "1024:random", "2048:hybrid", "2048:locked", "4096:hybrid", "4096:locked"]
 
@@ -47,10 +48,10 @@ def take(spec):
     sf.write(r, np.clip(y, -1, 1), fs, subtype="PCM_16")
     s = tonal.scores(o, r)
     a = aligned.scores(o, r)
-    rows.append([s["tonal20_all"], a["env20"], a["ltas"]])
+    rows.append([s["tonal20_all"], a["env20"], a["ltas"], a["attack"]])
   rows = np.array(rows)
   print(f"{spec:28s} tonal20 " + " ".join(f"{v:5.2f}" for v in rows[:, 0]) +
-        f" | env20 {rows[:, 1].mean():5.2f} ltas {rows[:, 2].mean():5.2f}", flush=True)
+        f" | env20 {rows[:, 1].mean():5.2f} ltas {rows[:, 2].mean():5.2f} attack {rows[:, 3].mean():5.2f}", flush=True)
 
 
 if __name__ == "__main__":

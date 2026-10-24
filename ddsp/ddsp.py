@@ -1058,7 +1058,7 @@ class DDSP(L.LightningModule):
     # Modification from log to log1p according to
     # Schwär, S., & Müller, M. (2023). Multi-Scale Spectral Loss Revisited.
     # IEEE Signal Processing Letters, 30, 1712–1716. https://doi.org/10.1109/LSP.2023.3333205
-    return auraloss.freq.MultiResolutionSTFTLoss(fft_sizes=[2053, 1021, 509, 257, 129, 65, 33],
+    return auraloss.freq.MultiResolutionSTFTLoss(fft_sizes=fft_sizes.tolist(),            # was the default list always (every config used it)
                                                 hop_sizes=fft_sizes//4,
                                                 win_lengths=fft_sizes,
                                                 # window='flattop_window',
