@@ -14,17 +14,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FACTORY = {"percussion": "configs/research_hires/percussion_base.yaml", "harbour": "configs/factory3/04_harbour_nosilence.yaml",
            "drone_sampled": "configs/factory2/04_drone_sampled_nosilence.yaml"}
 # recipe -> (features frame/hop or None for the factory's, latent smoothing kernel, n_fft, hop, aux magnitude loss weight,
-#            its log epsilon)
+#            its log epsilon, phase mode)
 RECIPES = {
-  "stft": (None, 65, 1024, 256, 1.0, 1e-5),
-  "stft_sharp": ((1024, 256), 1, 1024, 256, 1.0, 1e-5),
+  "stft": (None, 65, 1024, 256, 1.0, 1e-5, "locked"),
+  "stft_sharp": ((1024, 256), 1, 1024, 256, 1.0, 1e-5, "locked"),
   # the noise floor (~-70 dB, magnitudes ~1e-5) was below the log loss's epsilon: missing hiss, cut tails
-  "stft_sharp_eps": ((1024, 256), 1, 1024, 256, 1.0, 1e-7),
+  "stft_sharp_eps": ((1024, 256), 1, 1024, 256, 1.0, 1e-7, "locked"),
+  # smooth predicted magnitudes, phase-locked, buzz at the frame rate: coherent phase only at onsets and tonal peaks
+  "stft_hybrid": ((1024, 256), 1, 1024, 256, 1.0, 1e-7, "hybrid"),
+  "stft_hybrid512": ((512, 128), 1, 512, 128, 1.0, 1e-7, "hybrid"),
 }
 
 
 def make(recipe, st):
-  feat, smooth, n_fft, hop, mag, eps = RECIPES[recipe]
+  feat, smooth, n_fft, hop, mag, eps, phase = RECIPES[recipe]
   c = yaml.safe_load(open(os.path.join(ROOT, FACTORY[st])))
   c = copy.deepcopy(c)
   c["experiment"] = {"name": f"stft_{st}_{recipe}", "training_dir": "training/research"}
@@ -32,7 +35,7 @@ def make(recipe, st):
   m["resampling_factor"] = hop
   m["decoder_temporal_stride"] = 1
   m["latent_smoothing_kernel"] = smooth
-  m["synths"] = [{"type": "StftSynth", "params": {"n_fft": n_fft, "phase": "locked", "mag_loss_weight": mag, "mag_eps": eps}}]
+  m["synths"] = [{"type": "StftSynth", "params": {"n_fft": n_fft, "phase": phase, "mag_loss_weight": mag, "mag_eps": eps}}]
   if feat:
     for f in m["control_space"]:
       if f["source"] == "feature":

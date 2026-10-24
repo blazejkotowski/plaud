@@ -1,5 +1,5 @@
 import math
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
@@ -22,7 +22,11 @@ class StftSynth(BaseSynth):
   sequential per bin. Here it is vectorised over bins: every spectral peak takes its phase from the previous frame
   (time direction), and every other bin is locked to its peak through the frequency direction ('locked'), or, in
   'anchor' mode, onset frames integrate the whole frame from its loudest peak so a broadband attack is one coherent
-  click. Mode 'random' gives the noise-band equivalent.
+  click. Mode 'random' gives the noise-band equivalent. The decoder can't predict the random fine structure of noise,
+  so its magnitudes are smooth, and smooth magnitudes locked together buzz at the frame rate: 'hybrid' keeps the
+  coherent phase only where a sound starts (the magnitude rising by rise_db around a bin) or on a tonal peak (tonal_db
+  above its surroundings, with its main lobe), and gives every other bin random phase, louder by sqrt(n_fft / hop)
+  because random phases overlap-add incoherently.
 
   Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, limiting);
   `waveshaping_factor` is the coherence knob here: the share of random phase added (0 coherent, 1 noise).
@@ -36,6 +40,7 @@ class StftSynth(BaseSynth):
   """
 
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
+               rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3,
                mag_loss_weight: float = 1.0, mag_eps: float = 1.0e-5, fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
@@ -43,9 +48,14 @@ class StftSynth(BaseSynth):
     self._n_fft = int(n_fft)
     self._hop = int(resampling_factor)
     self._K = self._n_fft // 2 + 1
-    self._phase_mode = {'random': 0, 'locked': 1, 'anchor': 2}[phase]
+    self._phase_mode = {'random': 0, 'locked': 1, 'anchor': 2, 'hybrid': 3}[phase]
     self._tol = float(tol)
     self._onset = float(onset_db) / 20.0 * math.log(10.0)                       # log-magnitude rise of an onset bin
+    self._rise = float(rise_db) / 20.0 * math.log(10.0)                         # hybrid: a local rise this big is an onset
+    self._tonal = float(tonal_db) / 20.0 * math.log(10.0)                       # hybrid: a peak this far above its surround is tonal
+    self._hold = int(onset_hold)                                                # hybrid: frames an onset bin stays coherent after
+    # random phase overlap-adds incoherently: hop / n_fft of the power a consistent signal gets
+    self._incoherent_gain = math.sqrt(float(n_fft) / float(resampling_factor))
     self._lam = 0.25645 * float(self._n_fft) ** 2
     self._streaming = streaming
     self.mag_loss_weight = float(mag_loss_weight)
@@ -62,6 +72,7 @@ class StftSynth(BaseSynth):
     self.register_buffer('_s_prev', torch.zeros(0, 0), persistent=False)
     self.register_buffer('_phi_prev', torch.zeros(0, 0), persistent=False)
     self.register_buffer('_tail', torch.zeros(0, 0), persistent=False)
+    self.register_buffer('_rise_prev', torch.zeros(0, 0, 0), persistent=False)   # hybrid: the last onset_hold frames' onsets
     self.register_buffer('_last_mag', torch.zeros(0, 0, 0), persistent=False)       # for aux_loss
 
   @property
@@ -157,8 +168,10 @@ class StftSynth(BaseSynth):
     return x
 
   # ── phase ──
-  def _phase(self, mag: torch.Tensor, s_prev: torch.Tensor, phi_prev: torch.Tensor) -> torch.Tensor:
-    """mag [B, K, T] -> phase [B, K, T], continuing from the previous frame's log magnitude and phase [B, K]."""
+  def _phase(self, mag: torch.Tensor, s_prev: torch.Tensor, phi_prev: torch.Tensor,
+             rise_prev: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    """mag [B, K, T] -> (phase, magnitude gain) [B, K, T], continuing from the previous frame's log magnitude and
+    phase [B, K]."""
     B, K, T = mag.shape
     N = float(self._n_fft)
     hop = float(self._hop)
@@ -190,6 +203,26 @@ class StftSynth(BaseSynth):
       rise = ((dst * hop) * loud.to(s.dtype)).sum(1) / loud.to(s.dtype).sum(1).clamp(min=1.0)      # [B, T]
       top = torch.argmax(s, dim=1, keepdim=True).expand(B, K, T)
       peak = torch.where((rise > self._onset).unsqueeze(1), top, peak)
+    coherent = loud
+    gain = torch.ones_like(mag)
+    if self._phase_mode == 3:
+      rise = F.avg_pool1d((s_all[:, :, 1:] - s_all[:, :, :-1]).transpose(1, 2).reshape(B * T, 1, K), 17, 1, 8,
+                          count_include_pad=False).reshape(B, T, K).transpose(1, 2)
+      surround = F.avg_pool1d(s.transpose(1, 2).reshape(B * T, 1, K), 13, 1, 6,
+                              count_include_pad=False).reshape(B, T, K).transpose(1, 2)
+      tonal = (is_peak & (s - surround > self._tonal)).to(s.dtype)
+      tonal = F.max_pool1d(tonal.transpose(1, 2).reshape(B * T, 1, K), 5, 1, 2).reshape(B, T, K).transpose(1, 2) > 0.5
+      onset = (rise > self._rise).to(s.dtype)
+      if self._hold > 0:
+        # an onset bin stays coherent while the frames overlapping it play: a coherent frame among random-phase
+        # neighbours overlap-adds incoherently and loses its level
+        past = rise_prev if rise_prev.shape[0] == B else torch.zeros(B, K, self._hold, device=mag.device, dtype=s.dtype)
+        full = torch.cat([past, onset], 2)
+        if self._streaming:
+          self._rise_prev = full[:, :, full.shape[2] - self._hold:]
+        onset = F.max_pool1d(full, self._hold + 1, 1)[:, :, full.shape[2] - self._hold - T:]
+      coherent = loud & ((onset > 0.5) | tonal)
+      gain = torch.where(coherent, gain, gain * self._incoherent_gain)
     Cp = torch.gather(C, 1, peak)
     E = C - Cp
     noise = (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
@@ -197,10 +230,10 @@ class StftSynth(BaseSynth):
     cur = phi_prev
     for t in range(T):
       anchor = torch.gather(cur + D[:, :, t], 1, peak[:, :, t])
-      cur = torch.where(loud[:, :, t], anchor + E[:, :, t], noise[:, :, t])
+      cur = torch.where(coherent[:, :, t], anchor + E[:, :, t], noise[:, :, t])
       cur = torch.remainder(cur + math.pi, 2.0 * math.pi) - math.pi            # wrapped: float32 holds over hours
       phi[:, :, t] = cur
-    return phi
+    return phi, gain
 
   def forward(self, parameters: torch.Tensor, limit_components: float = 0.0, waveshaping_factor: float = 0.0,
               limit_mode: int = 0, spectral_roll: float = 0.0, spectral_stretch: float = 0.0,
@@ -227,17 +260,24 @@ class StftSynth(BaseSynth):
       s_prev = torch.full((B, K), math.log(1.0e-9), device=mag.device, dtype=mag.dtype)
       phi_prev = torch.zeros(B, K, device=mag.device, dtype=mag.dtype)
     with torch.no_grad():
+      gain = torch.ones_like(mag)
       if self._phase_mode == 0:
         phi = (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
+        gain = gain * self._incoherent_gain
       else:
-        phi = self._phase(mag.detach(), s_prev, phi_prev)
+        phi, gain = self._phase(mag.detach(), s_prev, phi_prev, self._rise_prev if self._streaming else torch.zeros(0, 0, 0))
         scramble = max(0.0, min(waveshaping_factor, 1.0))
         if scramble > 0.0:
           phi = phi + scramble * (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
+          # coherent bins lose their overlap-add gain as they decorrelate: a phase noise uniform in +-scramble*pi keeps
+          # c = sin(pi a) / (pi a) of the amplitude coherent; the rest overlap-adds at hop / n_fft of the power
+          c = math.sin(math.pi * scramble) / (math.pi * scramble)
+          g = 1.0 / math.sqrt(c * c + (1.0 - c * c) / (self._incoherent_gain * self._incoherent_gain))
+          gain = torch.where(gain > 1.0, gain, gain * g)
     if self._streaming:
       self._s_prev = torch.log(mag[:, :, -1].detach() + 1.0e-9)
       self._phi_prev = phi[:, :, -1]
-    X = torch.polar(mag * self._wsum, phi)                                      # [B, K, T]
+    X = torch.polar(mag * gain * self._wsum, phi)                                      # [B, K, T]
     frames = torch.fft.irfft(X.transpose(1, 2), n=N, dim=-1)                    # [B, T, N], centre at index 0
     frames = torch.roll(frames, N // 2, dims=-1) * (self._window / self._wss)
     # overlap-add: frame t covers [t*hop, t*hop + N) of the buffer

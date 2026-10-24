@@ -39,6 +39,8 @@ def main():
   ap.add_argument("--interp", default="", help="'linear': ramp the band amplitudes between control frames")
   ap.add_argument("--flatten", action="store_true", help="re-bake the bands flattened (8 alternating passes, clean "
                   "stopband), each rescaled to the old band's RMS, so the trained amplitudes still apply")
+  ap.add_argument("--bend", default="", help="synth bends for every passage, e.g. 'spectral_stretch=-0.415,waveshaping_factor=0.5'")
+  ap.add_argument("--synth-set", default="", help="synth attributes to override, e.g. '_phase_mode=3' (StftSynth hybrid phase)")
   args = ap.parse_args()
 
   cfg = OmegaConf.load(args.config)
@@ -72,6 +74,14 @@ def main():
             out[:, 0] += (up * bands[b0:b0 + 50][:, idx]).sum(1)
           return out
         nbs.forward = fwd
+  for kv in filter(None, args.synth_set.split(",")):
+    k, v = kv.split("=")
+    for syn in model.synths:
+      setattr(syn, k, type(getattr(syn, k))(float(v)))
+  if args.bend:
+    bends = {k: float(v) for k, v in (b.split("=") for b in args.bend.split(","))}
+    synthesize = model._synthesize
+    model._synthesize = lambda p, **k: synthesize(p, **{**bends, **k})
   if model.encoder is not None:
     model.encoder.reparametrize = lambda mean, scale: (mean, torch.tensor(0.0, device=mean.device))
   data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=int(fs * float(cfg.audio.chunk_duration_s)),
