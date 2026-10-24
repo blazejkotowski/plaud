@@ -419,3 +419,11 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
 - 06:52 drone e40 (clipped run), hybrid + 1.1: attack 0.33, tail_cut 0.79, tail_long 0.15, env20 3.81, dyncorr 0.40,
   hf20 4.36, floor 1.19, ltas 8.14 (factory 0.53 / 2.90 / 0.11 / 5.52 / 0.56 / 5.04 / 0.66 / 9.18). Floor 1.06 with
   median gain 1.0 too: the model's quiet moments are too loud, not the playback gain.
+- 07:50 drone final (2 h, clipped), hybrid + 1.1: attack 0.26, tail_cut 0.86, tail_long 0.09, env20 3.66, dyncorr
+  0.37, hf20 3.60, floor 0.83, ltas 7.20 (factory 0.53 / 2.90 / 0.11 / 5.52 / 0.56 / 5.04 / 0.66 / 9.18): targets met
+  on the held-out set; oracle ltas ceiling 5.11. Open: buzz +1.9 / +2.3 dB at 187.5 Hz (originals 0.2 / -0.1). Not
+  the random bins (pure random phase: 0.0, but ltas 9.18), not the thresholds (onset 6 dB / tonal 12 dB: unchanged),
+  not magnitude wobble (one-pole smoothing except on rises, 0.5 / 0.7: buzz +1.9..+3.0, env20 worse; reverted).
+  Suspect: biased partial frequency from the Gaussian log-slope estimate on smooth decoder peaks.
+- 07:50 PLANC restarted (GPU idle; it resumed drone_ambient). Bench v2 with drone and the 512 take:
+  https://claude.ai/code/artifact/b5086a71-6167-4dd3-b8ef-e58bc29e9f61. Report: experiments/stft_report_20261024.md.

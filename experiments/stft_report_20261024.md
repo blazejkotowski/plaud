@@ -89,8 +89,13 @@ limits its tonal detail as well as the model; 7.20 is a gain of 2 dB, not a near
 - **Pure random phase on the same model:** no buzz (0.0), but ltas falls back to 9.18, factory's level.
 - **Stricter hybrid thresholds don't change it:** onset 6 dB, tonal 12 dB.
 - **Likely cause:** the coherent partials' levels wobble from frame to frame in the decoder output.
-- **Fix to try:** smooth the tonal bins' magnitudes over time. That needs a frame of lookahead (+5 ms) or a
-  training-side penalty. Listen to the drone set in the bench before judging.
+- **Smoothing ruled out:** smoothing every bin's magnitude over time (except while it rises) left the buzz unchanged
+  (+1.9 / +2.6 dB at coefficient 0.5) and cost env20. So it isn't level wobble.
+- **Next suspect:** the phase advance at partials. The frequency estimate from the magnitude slope (the Gaussian-window
+  formula) is biased on the decoder's smooth peaks, so overlapping frames of a partial disagree slightly and beat at
+  the frame rate.
+- **Fix to try:** a quadratic-interpolated peak frequency for tonal bins, or a decoder output for the fractional bin
+  offset. Listen to the drone set in the bench before judging.
 
 Buzz is the envelope modulation at the 187.5 Hz frame rate, in dB against its neighbourhood, in the 2–4 kHz band;
 originals sit near 0.
