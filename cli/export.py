@@ -1353,6 +1353,7 @@ if __name__ == '__main__':
                            'each band\'s random envelope (less phasy). See ddsp/synths/rebake.py.')
   parser.add_argument('--no_postnet', dest='no_postnet', action='store_true', default=False,
                       help='Do not attach a post-net even if one exists under --config.')
+  parser.add_argument('--synth_set', default='', help="synth attributes to override, e.g. '_phase_mode=3' (StftSynth hybrid phase)")
   parser.add_argument('--no_prior', dest='no_prior', action='store_true', default=False,
                       help='Export the synth with a FakePrior (no prior trained yet, e.g. to test a new synth)')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
@@ -1484,6 +1485,12 @@ if __name__ == '__main__':
   control_space = ControlSpace(tuple(fields))
 
   ddsp = DDSP.load_from_checkpoint(checkpoint_path, strict=False, streaming=True, device='cpu', control_space=control_space, **weights_only_false_kwargs(DDSP.load_from_checkpoint)).to('cpu')
+  for kv in filter(None, (config.synth_set or '').split(',')):
+    k, v = kv.split('=')
+    for syn in ddsp.synths:
+      if hasattr(syn, k):
+        setattr(syn, k, type(getattr(syn, k))(float(v)))
+        print(f"synth {syn.jit_name}: {k} = {getattr(syn, k)}")
   ddsp.streaming(True)
   if config.rebake_noise != 'none':
     from ddsp.synths.rebake import rebake_noise
