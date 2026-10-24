@@ -437,3 +437,10 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   bent 59.5 vs 55.3 (won p00/p01 where factory clicked; lost p02/p03, untagged). bent/p00 note "take A has super
   high frequency" = factory (A/B recovered from the seed). First bench where the ear agrees with aligned.py.
   Weak spots: tonal drone content, harbour mush on 2 of 4 passages, bent p02/p03.
+- 11:06 Drone fine-tune (user: "train the drone a bit longer and maybe add the adversarial factor cautiously ... as
+  fine tuning"). Both resume a copy of stft_drone_sampled_stft_sharp/last.ckpt (epoch 121, G LR already 1e-5) for
+  1.5 h more, side by side, PLANC held:
+  drone_sampled_stft_sharp_ft = plain continuation (control); drone_sampled_stft_sharp_adv = hinge D + feature
+  matching at 0.01 (research_styles weights), D from epoch 121, G from 126, D updated every 2nd step. The
+  adversarial gradient reaches magnitudes only (phase is rebuilt under no_grad); D sees locked-phase audio, not the
+  hybrid playback, so it may push magnitudes to hide locked-phase buzz that hybrid wouldn't have.
