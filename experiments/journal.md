@@ -363,3 +363,10 @@ https://claude.ai/code/artifact/9ddb398d-5c07-46e9-95d3-c5b7ed3df637
   hybrid playback 0.46 / 0.91 / 4.06 / 1.97 / 2.57, and ~15% slower per epoch: stopped. Recipe for harbour and drone:
   stft_sharp (locked phase in training, eps 1e-5), hybrid at playback/export. harbour_stft_sharp 04:04-06:04; drone
   queued after percussion_stft_sharp ends (~04:44).
+- Sharp + hybrid playback by epoch: tail_cut 0.81 (e60) -> 1.22 (e80) -> 1.60 (e100) while floor -> 0.01 and attack ->
+  0.19. Not shorter tails: decays 1-2 dB too quiet at every level, growing as the fit sharpens (factory's tails are
+  -2.5 dB at loud levels and +20 dB at quiet ones: smeared, which tail_long counts, tail_cut doesn't). Cause: the
+  log-L1 magnitude loss fits the median of a noisy bin's magnitude, 1.59 dB under its RMS for Rayleigh magnitudes.
+  StftSynth median_gain: random-phase bins x1.2011 (sqrt(1 / ln 2)); coherent bins untouched. e100 hybrid + median:
+  attack 0.27, tail_cut 1.05, tail_long 0.20, env20 3.83, hf20 1.80, floor 0.18, ltas 2.11; weighted band bias -1.62 ->
+  -0.67 dB. Playback setting from here: `_phase_mode=3,_median_gain=1.2011`.
