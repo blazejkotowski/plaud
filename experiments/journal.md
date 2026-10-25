@@ -685,3 +685,6 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   power + LayerNorm), where the 2-8 kHz band of the drone is numerically tiny and far coarser than the 23 Hz bins: the
   detail may simply not reach the encoder. Otherwise it is the deterministic decoder averaging (regression to the mean).
 - Page: Phasiness Check v6 (orig, 2, 16, 128 latents). scw2 (whitened SC) training since 05:34.
+- 06:20 scw2 (whitened SC, fixed, 45 min from e213): trains cleanly, but the detail above 2 kHz is unchanged (p00/p02 frame corr
+  0.99/0.99, spread 3.9/2.3 dB, peaks 2.3/0.1%); tonal20 t2 4.59 0.31 4.57 0.30, worse on p03; buzz 2-4 kHz +7.9 dB. Drop it.
+  PLANC restarted 06:20.
