@@ -655,3 +655,9 @@ what keeps the detail frozen: whatever the loss, the decoder plays the same high
 per-frame detail above 2 kHz (narrow peaks the original has and the model lacks: 2.9% vs 0.1% on p02) is not
 predictable from what the decoder is given (loudness, centroid, 2 latents), so any per-bin regression loss returns its
 average; random detail (noise_detail.py) is not the right kind either.
+User: "shouldn't we just weight the stft bins in the stft loss?" Weighting a per-bin loss changes the decoder's answer
+only if the lows crowd the highs out of its capacity; if the detail is unpredictable from its inputs, the per-bin
+optimum is the average at any weight. Cheap to settle: StftSynth gains hf_boost / hf_hz (bins above hf_hz weigh more in
+both aux terms, renormalised; off by default) and sc_whiten (spectral convergence on the spectrum divided by the
+target's long-term level, smoothed over 17 bins, floored 60 dB under its maximum; off by default). Scripts. Short tests
+from e213, 45 min, launched 02:24: _hfw4 (hf_boost 4) and _scw (sc_whiten 1); scored by after_hfw.sh.

@@ -37,13 +37,17 @@ class StftSynth(BaseSynth):
     - tol: bins quieter than tol * the frame's loudest get random phase
     - mag_loss_weight: weight of the loss on the predicted magnitudes against the target's STFT (aux_loss)
     - mag_eps: its log epsilon (the hiss floor sits near 1e-5); mag_weighting: 'flat' or 'log' (per octave)
+    - hf_boost: the bins above hf_hz weigh this much more in the magnitude loss (1 = off)
+    - sc_whiten: 1 = spectral convergence on the spectrum whitened by the target's own long-term level, so every
+      region counts by its relative error rather than its energy (0 = off: the loud lows take most of it)
   Params per control frame: n_fft // 2 + 1 bin magnitudes, in units of the window sum (a sine of amplitude A ~ A/2).
   """
 
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
                rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3, median_gain: float = 1.0,
                peak_freq: int = 0,
-               mag_loss_weight: float = 1.0, tex_loss_weight: float = 0.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat', fs: int = 48000, resampling_factor: int = 256,
+               mag_loss_weight: float = 1.0, tex_loss_weight: float = 0.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat',
+               hf_boost: float = 1.0, hf_hz: float = 2000.0, sc_whiten: int = 0, fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     assert n_fft % resampling_factor == 0, f"hop {resampling_factor} must divide n_fft {n_fft}"
@@ -76,6 +80,8 @@ class StftSynth(BaseSynth):
     # 200 Hz are 4 of 513 but carry the kick and the rumble); 'flat': every bin the same
     f = torch.arange(n_fft // 2 + 1, dtype=torch.float32) * fs / n_fft
     wb = 1.0 / torch.clamp(f, min=50.0) if mag_weighting == 'log' else torch.ones_like(f)
+    wb = torch.where(f >= hf_hz, wb * float(hf_boost), wb)
+    self._sc_whiten = int(sc_whiten)
     self.register_buffer('_mag_w', (wb / wb.mean()).view(1, -1, 1), persistent=False)
     N = self._n_fft
     w = torch.hann_window(N, periodic=True)
@@ -343,7 +349,14 @@ class StftSynth(BaseSynth):
     # the denominator is floored at a -80 dB magnitude in every bin: a near-silent batch (mutes, quiet passages)
     # otherwise divides by ~0, and the spike drives the decoder into silence, where its sigmoid has no gradient left
     floor = 1.0e-4 * math.sqrt(float(tgt.numel()))
-    sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.sqrt(torch.linalg.norm(tgt * w.sqrt()) ** 2 + floor ** 2)
+    if self._sc_whiten == 1:
+      # each bin scaled by the target's RMS over the batch and frames, smoothed over +-8 bins (~third octaves up high)
+      lvl = F.avg_pool1d(tgt.pow(2).mean(dim=(0, 2)).view(1, 1, -1), 17, 1, 8, count_include_pad=False).view(1, -1, 1)
+      lvl = torch.maximum(lvl, 1.0e-6 * lvl.amax())                              # bins 60 dB under the loudest: as if at that
+      v = w.sqrt() / torch.sqrt(lvl)
+      sc = torch.linalg.norm((tgt - mag) * v) / torch.sqrt(torch.linalg.norm(tgt * v) ** 2 + 1.0e-8)
+    else:
+      sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.sqrt(torch.linalg.norm(tgt * w.sqrt()) ** 2 + floor ** 2)
     loss = self.mag_loss_weight * (log_l1 + sc)
     if self.tex_loss_weight > 0.0:
       lp, lt = torch.log(mag + eps), torch.log(tgt + eps)
