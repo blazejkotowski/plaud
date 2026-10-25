@@ -742,3 +742,19 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - shimmer_probe.py: e213 mags x a random log-gain field above 2 kHz (1/6-octave smooth, 2-32 Hz), band levels restored.
   s2 (2 dB): p00-p03 comod 0.05 0.19 -0.02 0.15, mod_mid 21.5 21.9 22.5 24.3; s3: -0.08 0.09 -0.14 0.07, mod_mid
   23.8 23.9 24.3 25.5 (orig comod 0.04 0.05 0.07 0.07, mod_mid 23.7 21.3 22.7 26.2). Page v9: orig, e213, s2, s3.
+- 20:20 User on shimmer: "doesn't sound airier at all". Comod ruled out. User: "think stronger about it."
+- Detail stability (decoder vs original, normalised detail 2-8 kHz): the share of the original's detail that is a fixed
+  pattern (time mean) is 61 / 69% on p01 / p03 (the fine passages; model matches it, corr 0.82 / 0.80) but 40 / 16% on
+  p00 / p02 (p02 renews within 50 ms: lag corr 0.26); the model plays the time mean there (corr 0.82 / 0.67 with it, 0.57
+  / 0.29 with the original). This is why passages 2 / 4 are fine and 1 / 3 heavy.
+- Spectrograms (scratchpad spec_p00/p02.png): the model (and the noise probe, more so) lays a dense comb of thin steady
+  lines over 2-8 kHz where the original is diffuse noise (p02) or diffuse noise plus a few pulsing partials (p00).
+- combdepth.py (rendered audio, 2 s time-mean spectrum minus local mean, 2-8 kHz): p02 airy 2.30-2.45 dB, heavy
+  2.98-8.35 (shimmer 2.98, noise 5.58, madv1 8.35): separates every judged clip. p00 overlaps (real partials dominate).
+  e213 with fully random phase: p02 1.67, so the comb is made at playback: hybrid at 2 dB locks the decoder's small
+  static ripples above 2 kHz into steady sinusoids.
+- StftSynth tonal_hi_db / tonal_hi_hz (off by default, scriptable, settable as _tonal_hi): above 2 kHz only peaks that
+  far above their surround lock. tonal_hi_probe.py from e213 mags (comb p00-p03; orig 5.63 11.84 2.30 8.82):
+  2 dB 5.65 12.47 3.40 9.11 (= e213) | 4 dB 5.23 12.40 2.13 9.03 | 6 dB 4.92 12.33 1.73 8.90 | 10 dB 4.27 12.16 1.69 8.68.
+  6 dB raises p02's 2-8 kHz level 1.2 dB (more random-phase gain); the page clips are level-matched to e213 above 2 kHz.
+  Page v11: orig, e213, 4 dB, 6 dB.

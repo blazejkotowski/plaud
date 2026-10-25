@@ -35,6 +35,9 @@ class StftSynth(BaseSynth):
     - n_fft: int, window length (Hann); resampling_factor is the hop and must divide n_fft
     - phase: 'locked', 'anchor' or 'random'
     - tol: bins quieter than tol * the frame's loudest get random phase
+    - tonal_hi_db / tonal_hi_hz: hybrid, above tonal_hi_hz only peaks tonal_hi_db above their surround are tonal (off
+      when < 0). At 2 dB everywhere the decoder's static ripples above 2 kHz lock into a comb of steady lines over
+      what is diffuse noise in the original: the "heavy synthetic block" of the drone model
     - mag_loss_weight: weight of the loss on the predicted magnitudes against the target's STFT (aux_loss)
     - mag_eps: its log epsilon (the hiss floor sits near 1e-5); mag_weighting: 'flat' or 'log' (per octave)
     - hf_boost: the bins above hf_hz weigh this much more in the magnitude loss (1 = off)
@@ -45,7 +48,7 @@ class StftSynth(BaseSynth):
 
   def __init__(self, n_fft: int = 1024, phase: str = 'locked', tol: float = 1.0e-5, onset_db: float = 6.0,
                rise_db: float = 3.0, tonal_db: float = 8.0, onset_hold: int = 3, median_gain: float = 1.0,
-               peak_freq: int = 0,
+               peak_freq: int = 0, tonal_hi_db: float = -1.0, tonal_hi_hz: float = 2000.0,
                mag_loss_weight: float = 1.0, tex_loss_weight: float = 0.0, mag_eps: float = 1.0e-5, mag_weighting: str = 'flat',
                hf_boost: float = 1.0, hf_hz: float = 2000.0, sc_whiten: int = 0, fs: int = 48000, resampling_factor: int = 256,
                streaming: bool = False, device: str = 'cuda'):
@@ -59,6 +62,9 @@ class StftSynth(BaseSynth):
     self._onset = float(onset_db) / 20.0 * math.log(10.0)                       # log-magnitude rise of an onset bin
     self._rise = float(rise_db) / 20.0 * math.log(10.0)                         # hybrid: a local rise this big is an onset
     self._tonal = float(tonal_db) / 20.0 * math.log(10.0)                       # hybrid: a peak this far above its surround is tonal
+    # hybrid: above tonal_hi_hz a peak must stand tonal_hi_db above its surround instead (< 0: tonal_db everywhere)
+    self._tonal_hi = float(tonal_hi_db) / 20.0 * math.log(10.0) if tonal_hi_db >= 0.0 else -1.0
+    self._tonal_hi_hz = float(tonal_hi_hz)
     self._hold = int(onset_hold)                                                # hybrid: frames an onset bin stays coherent after
     # random phase overlap-adds incoherently: hop / n_fft of the power a consistent signal gets
     self._incoherent_gain = math.sqrt(float(n_fft) / float(resampling_factor))
@@ -233,7 +239,12 @@ class StftSynth(BaseSynth):
                           count_include_pad=False).reshape(B, T, K).transpose(1, 2)
       surround = F.avg_pool1d(s.transpose(1, 2).reshape(B * T, 1, K), 13, 1, 6,
                               count_include_pad=False).reshape(B, T, K).transpose(1, 2)
-      tonal = (is_peak & (s - surround > self._tonal)).to(s.dtype)
+      if self._tonal_hi >= 0.0:
+        hi = (self._band_idx.view(1, -1, 1) * (float(self._fs) / N)) >= self._tonal_hi_hz
+        thr = torch.where(hi, torch.full_like(s, self._tonal_hi), torch.full_like(s, self._tonal))
+        tonal = (is_peak & (s - surround > thr)).to(s.dtype)
+      else:
+        tonal = (is_peak & (s - surround > self._tonal)).to(s.dtype)
       tonal = F.max_pool1d(tonal.transpose(1, 2).reshape(B * T, 1, K), 5, 1, 2).reshape(B, T, K).transpose(1, 2) > 0.5
       onset = (rise > self._rise).to(s.dtype)
       if self._hold > 0:
