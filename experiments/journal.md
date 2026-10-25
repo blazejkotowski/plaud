@@ -661,3 +661,7 @@ optimum is the average at any weight. Cheap to settle: StftSynth gains hf_boost 
 both aux terms, renormalised; off by default) and sc_whiten (spectral convergence on the spectrum divided by the
 target's long-term level, smoothed over 17 bins, floored 60 dB under its maximum; off by default). Scripts. Short tests
 from e213, 45 min, launched 02:24: _hfw4 (hf_boost 4) and _scw (sc_whiten 1); scored by after_hfw.sh.
+User (going to sleep): next test is many latents, for a clear answer. drone_sampled_stft_sharp2048_lat128 and _lat16:
+the 2048 recipe from scratch (the e213 control was the same recipe throughout: 2048q, 2048q_c, 2048), latents 2 ->
+128 / 16, stopped at 213 epochs (4 h cap). Smoke test (4 min, 3 epochs, shared GPU): trains, val_loss 1.67, encoder head
+256 = 2 x 128. Queued behind the hfw tests (queue_lat.sh), scored by after_lat.sh (t2, t8, mags, finestats).
