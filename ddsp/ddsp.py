@@ -156,6 +156,11 @@ class DDSP(L.LightningModule):
                adv_disc_update_every: int = 5,
                ddsp_min_lr: float = 0.0,
                grad_clip: float = 0.0,
+               mag_adv_weight: float = 0.0,
+               mag_adv_fm_weight: float = 0.0,
+               mag_adv_lo_hz: float = 2000.0,
+               mag_adv_hi_hz: float = 8000.0,
+               mag_adv_start_epoch: int = 0,
                silence_enabled: bool = False,
                silence_aug_prob: float = 0.3,
                silence_ramp_s: Tuple[float, float] = (0.05, 0.2),
@@ -204,6 +209,12 @@ class DDSP(L.LightningModule):
     self._adv_disc_update_every = max(1, int(adv_disc_update_every))
     self._ddsp_min_lr = float(ddsp_min_lr)
     self._grad_clip = float(grad_clip)   # > 0: gradient-norm clipping in the plain (non-adversarial) step
+    # Detail discriminator (optional, StftSynth): hinge + feature matching on the normalised fine detail of the predicted
+    # magnitudes in mag_adv_lo_hz..mag_adv_hi_hz (ddsp/losses/mag_detail_disc.py); off when both weights are 0
+    self._mag_adv_weight = float(mag_adv_weight)
+    self._mag_adv_fm_weight = float(mag_adv_fm_weight)
+    self._mag_adv_band = (float(mag_adv_lo_hz), float(mag_adv_hi_hz))
+    self._mag_adv_start_epoch = int(mag_adv_start_epoch)
     # Silence regularisation (optional, for percussive models): loudness 0 must decode to silence.
     #  - gain envelopes: some chunks get smooth fades / gaps, applied to the audio AND multiplied
     #    into the loudness feature, so the data itself pairs loudness 0 with silence;
@@ -333,6 +344,10 @@ class DDSP(L.LightningModule):
       self._disc_n_layers,
       self._disc_downsample_factor
     )
+    self._mag_disc = None
+    if self._mag_adv_weight > 0.0 or self._mag_adv_fm_weight > 0.0:
+      from ddsp.losses.mag_detail_disc import MagDetailDiscriminator
+      self._mag_disc = MagDetailDiscriminator()
 
     # Learning rate
     self._learning_rate = learning_rate
@@ -697,6 +712,8 @@ class DDSP(L.LightningModule):
     self._log_loss_components(y_audio.float(), x_audio.float(), split='train')
     ddsp_loss = recons_loss + self._KLD_WEIGHT * self._beta * kld_loss  # adv term added below if enabled
     ddsp_loss = ddsp_loss + self._silence_reg_weight * silence_loss
+    if self._mag_disc is not None and self.current_epoch >= self._mag_adv_start_epoch:
+      ddsp_loss = ddsp_loss + self._mag_adv_step(x_audio, opt_disc)
 
     if self._adversarial_loss and self.current_epoch >= self._adv_g_start_epoch:
       self.toggle_optimizer(opt_ddsp)                 # freezes D params for this block
@@ -757,6 +774,45 @@ class DDSP(L.LightningModule):
     self.log("loss", ddsp_loss, prog_bar=True, logger=True, on_step=True, on_epoch=True)
 
 
+  def _mag_adv_step(self, x_audio: torch.Tensor, opt_disc) -> torch.Tensor:
+    """One detail-discriminator update; returns the generator's term (hinge + feature matching) for the StftSynth's
+    last predicted magnitudes. Muted chunks (no target level) are left out."""
+    from ddsp.losses.mag_detail_disc import mag_detail
+    zero = torch.tensor(0.0, device=x_audio.device)
+    syn = next((s for s in self.synths if hasattr(s, 'analyse') and hasattr(s, '_last_mag')), None)
+    if syn is None or syn._last_mag.numel() == 0:
+      return zero
+    real = syn.analyse(x_audio.reshape(-1, x_audio.shape[-1]).float())
+    fake = syn._last_mag.float()
+    T = min(real.shape[-1], fake.shape[-1])
+    real, fake = real[..., :T], fake[..., :T]
+    keep = real.pow(2).mean(dim=(1, 2)) > 1.0e-10
+    if int(keep.sum()) == 0:
+      return zero
+    lo = int(math.ceil(self._mag_adv_band[0] * syn._n_fft / syn._fs))
+    hi = min(int(self._mag_adv_band[1] * syn._n_fft / syn._fs), real.shape[1])
+    rd, fd = mag_detail(real[keep], lo, hi), mag_detail(fake[keep], lo, hi)
+
+    self.toggle_optimizer(opt_disc)
+    pr, pf = self._mag_disc(rd)[-1], self._mag_disc(fd.detach())[-1]
+    ld = F.relu(1.0 - pr).mean() + F.relu(1.0 + pf).mean()
+    opt_disc.zero_grad(set_to_none=True)
+    self.manual_backward(ld)
+    self.clip_gradients(opt_disc, gradient_clip_val=1.0, gradient_clip_algorithm="norm")
+    opt_disc.step()
+    self.untoggle_optimizer(opt_disc)
+
+    feats_r = [f.detach() for f in self._mag_disc(rd)]
+    feats_f = self._mag_disc(fd)
+    g = -feats_f[-1].mean()
+    fm = sum(F.l1_loss(a, b) for a, b in zip(feats_f[:-1], feats_r[:-1])) / max(1, len(feats_f) - 1)
+    self.log("mag_D_real", pr.mean().detach(), prog_bar=False, logger=True)
+    self.log("mag_D_fake", pf.mean().detach(), prog_bar=False, logger=True)
+    self.log("mag_adv_d", ld.detach(), prog_bar=True, logger=True)
+    self.log("mag_adv_g", g.detach(), prog_bar=True, logger=True)
+    self.log("mag_fm", fm.detach(), prog_bar=False, logger=True)
+    return self._mag_adv_weight * g + self._mag_adv_fm_weight * fm
+
   def validation_step(self, batch: Tuple[torch.Tensor, torch.Tensor], batch_idx: int) -> torch.Tensor:
     """Compute the loss for validation data"""
     x_audio, x_features, style = self._unpack(batch)
@@ -787,9 +843,11 @@ class DDSP(L.LightningModule):
     """Configure the optimizer for the model"""
     # return torch.optim.Adam(self.parameters(), lr=self._learning_rate)
 
-    disc_param_ids = {id(p) for p in self._discriminator.parameters()}
-    ddsp_params = [p for p in self.parameters() if id(p) not in disc_param_ids]
     disc_params = list(self._discriminator.parameters())
+    if self._mag_disc is not None:
+      disc_params = disc_params + list(self._mag_disc.parameters())   # stepped in their own block (set_to_none grads)
+    disc_param_ids = {id(p) for p in disc_params}
+    ddsp_params = [p for p in self.parameters() if id(p) not in disc_param_ids]
 
     opt_ddsp = torch.optim.Adam(ddsp_params, lr=self._learning_rate)
     # min_lr floors the generator LR so an adversarial phase that starts AFTER recons convergence

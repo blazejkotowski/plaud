@@ -144,6 +144,9 @@ def main(cfg: DictConfig) -> None:
   except Exception:
     active_config_name = None
 
+  # model.mag_adv (optional, StftSynth): {weight, fm_weight, lo_hz, hi_hz, start_epoch}, a discriminator on the detail
+  mag_adv = dict(getattr(cfg.model, 'mag_adv', None) or {})
+
   # Core model
   ddsp = DDSP(
     control_space=control_space,
@@ -176,6 +179,11 @@ def main(cfg: DictConfig) -> None:
     adv_disc_update_every=int(getattr(cfg.adversarial, 'disc_update_every', 5)),
     ddsp_min_lr=float(getattr(cfg.model, 'min_lr', 0.0)),
     grad_clip=float(getattr(cfg.model, 'grad_clip', 0.0)),
+    mag_adv_weight=float(mag_adv.get('weight', 0.0)),
+    mag_adv_fm_weight=float(mag_adv.get('fm_weight', 0.0)),
+    mag_adv_lo_hz=float(mag_adv.get('lo_hz', 2000.0)),
+    mag_adv_hi_hz=float(mag_adv.get('hi_hz', 8000.0)),
+    mag_adv_start_epoch=int(mag_adv.get('start_epoch', 0)),
     **_silence_kwargs(getattr(cfg, 'silence', None)),
     n_styles=n_styles,
     style_dim=int(getattr(cfg.model, 'style_dim', 16)),

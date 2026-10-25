@@ -699,3 +699,22 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   (stream_test, buffers 512-4096: logmel 3.7+9.4%, logstft 9.3+10.7% of real time at 512, output finite).
 - Full runs: enclogmel / enclogstft (lat16 recipe, 16 latents, from scratch, 130 epochs) since 09:51, queue_enc.sh
   scores them against lat16 e129 (~/stft_enc.log).
+- 11:52 enclogmel / enclogstft done (130 epochs). The encoder sees the detail now, all 16 latents active (KL 119 / 94
+  nats/frame), and the detail above 2 kHz is still frozen: p00/p02 frame corr 1.00/0.99 (lat16 e130 0.99/0.98, orig
+  0.83/0.72), spread 4.0/2.4 and 4.2/2.5 dB (orig 7.5/6.0), peaks 2.3/0.3 and 3.0/0.2% (orig 4.9/2.9). tonal20 t2 better
+  on p02: logmel 3.29 0.18 2.40 0.07, logstft 3.52 0.43 2.50 0.06 (lat16 3.70 0.12 3.29 0.04).
+- So neither the latent count nor what the encoder sees: the decoder averages the detail. Reference for "how structured
+  is the original": white noise through the same STFT gives spread 5.5 dB, frame corr 0.67, bin corr 0.30, peaks 1.6%;
+  the original (p00 7.5 / 0.83 / 0.53 / 4.9%) is sharper, peakier and steadier than noise: drifting high partials. This
+  is why STFT-noise detail (noise_detail.py) didn't help by ear while the original's detail (fine_orig) did.
+- Next (12:32): a discriminator on the detail (ddsp/losses/mag_detail_disc.py, model.mag_adv, off by default): the
+  predicted 2-8 kHz magnitudes minus their local level (+-8 bins), 2D conv, hinge + feature matching, its own update
+  each step through the D optimizer. Short tests from e213, 15 min: madv1 (gen 0.1, fm 0.5), madv2 (gen 0.5, fm 2.0).
+- 12:48 madv short tests done (scored ~13:10; I missed it until 19:28, my waiter grepped for progress lines that
+  SYNTH_NO_PBAR never prints). The first thing that moves the detail. p00/p02 vs e213 (orig):
+  | | spread dB | frame corr | peaks % | tonal20 t2 p00-p03 | hf20 |
+  | e213 | ~4 / 2.3 | 0.99 / 0.98 | 2.2 / 0.2 | 4.42 0.54 4.50 0.14 (e130) | 3.28 |
+  | madv1 (0.1, fm 0.5) | 8.5 / 9.2 (7.5 / 6.0) | 0.95 / 0.96 (0.83 / 0.72) | 3.1 / 2.8 (4.9 / 2.9) | 5.15 0.39 4.22 0.19 | 6.68 |
+  | madv2 (0.5, fm 2.0) | 11.4 / 11.3 | 0.91 / 0.92 | 4.6 / 4.5 | 9.24 6.88 5.67 0.89 | 13.10 |
+  madv1 overshoots the spread (valleys too deep) and doubles hf20; madv2 breaks the sound (p01 tonal 6.88). Page v7.
+- 19:35 next: madv05l (gen 0.05, fm 0.5) and madv1l (0.1, fm 0.5), 45 min each from e213.
