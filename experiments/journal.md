@@ -732,3 +732,13 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   Playback's random phase restores the statistics; only p00's bin corr separates heavy from airy, p02 nothing. The
   "frozen detail" on the magnitudes that steered lat / enc / madv is not what is heard. Stop steering by it.
 - Page v8: original, e213, factory model, splice (e213 < 2 kHz, factory above; experiments/tonal/splice_factory.py).
+- 20:10 User: "none of it sounds good but still our stft model is best if I needed to choose" (factory / splice out).
+- airy_features.py: features on the rendered audio, 2-8 kHz, against the user's verdicts (airy: orig, ref, hi_orig,
+  top_orig, fine_orig; heavy: e213, eq, lo_orig, mid_orig, env_orig, noise). Only comod separates on both passages:
+  neighbouring 1/6-octave band envelopes, correlation at 2-32 Hz. p00 airy -0.07..0.12, heavy 0.47..0.56; p02 airy
+  -0.17..0.07, heavy 0.17..0.37. The model's high band moves as one block, the original's narrow regions independently
+  (the user's word: "block"). Caveats: e213 is also comodulated on p01/p03 (0.33/0.30), which the user calls fine;
+  madv1 (rejected) has p00 comod 0.10. Across models: lat16/128, enclogstft, scw2 0.16-0.58, factory 0.13-0.46.
+- shimmer_probe.py: e213 mags x a random log-gain field above 2 kHz (1/6-octave smooth, 2-32 Hz), band levels restored.
+  s2 (2 dB): p00-p03 comod 0.05 0.19 -0.02 0.15, mod_mid 21.5 21.9 22.5 24.3; s3: -0.08 0.09 -0.14 0.07, mod_mid
+  23.8 23.9 24.3 25.5 (orig comod 0.04 0.05 0.07 0.07, mod_mid 23.7 21.3 22.7 26.2). Page v9: orig, e213, s2, s3.
