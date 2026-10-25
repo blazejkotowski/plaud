@@ -833,3 +833,14 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - gridbank_probe.py: the static sine bank with every partial snapped to a fixed grid (5 cents: 1834 oscillators
   30 Hz-6 kHz; 10 cents: 917); deficit 0.8 / 0.4 / 0.2 / 0.6 and 0.5 / 0.4 / 0.2 / 0.1. Page v15: original, model, exact
   sine bank, grid 10 c, grid 5 c.
+- 22:30 User on the grid sine banks: "it's kinda fine but I'm pretty sure that more noisy sounds won't really work with
+  this idea". split_probe.py, model-free on harbour_stft_sharp / percussion_stft_sharp passages (1024, hybrid 1.1):
+  stft = the set's own averaged STFT; split = drone-style partials (65536 peaks, 1.37 s demod) as sines with the same
+  averaged levels + the rest through the averaged STFT; level-matched.
+  - percussion: partials take 35-48% of the energy; split smears every hit: 5 ms envelope corr 0.96-0.97 -> 0.61-0.68,
+    onset corr ~0.6 -> ~0.2. Caveat: the 1.37 s analysis window is the probe's, a trained bank could move per frame,
+    but its training target / loss faces the same time-frequency tension.
+  - harbour: neutral on envelopes (p01 0.38 -> 0.26 the exception), and it restores the low hum the STFT path loses,
+    the drone's failure again: p03 tonal % 31-62 / 125-250 / 250-500 Hz orig 37 / 41 / 51, stft 1 / 13 / 9, split 31 / 28 / 47.
+  Reading: a partials component helps steady tonal content (drone, harbour hum) and hurts transients if it takes them;
+  not a universal representation as built.
