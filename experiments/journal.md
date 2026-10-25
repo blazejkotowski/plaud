@@ -809,3 +809,27 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   independent Gaussian log-swell per partial with the removed swell's RMS and spectrum). Motion p00 / p02: avg 2.34 /
   2.08, true 4.49 / 3.96, random 4.95 / 4.51, orig 4.71 / 4.47. Page v14: original, model, static, true, random
   (level-matched to the original).
+- 22:10 User on static / true / random sine banks: "actually all 3 sound good". The slow swells don't matter; the
+  decoder's inputs carry enough. What any model can know (levels averaged over the inputs) sounds right when each
+  partial is a sine at its own frequency. The fault is the representation: 2048 bins can't hold partials 2-30 Hz apart,
+  and the playback can't rebuild them from the blur. partial_motion.py was misleading (static is fine): dropped.
+- Metric. linefidelity.py (line purity) and presence.py (prominence) both failed p03, heard as fine. Per partial on
+  p03 (results/lines.png): the model has both main partials (1080 / 1050 Hz, 99% of the weight) 4-5 Hz off (6-8 cents)
+  and 3-6 dB low, with wide skirts; on p00 / p02 whole partials are gone (p02 131 / 147 / 175 Hz, 196 Hz 18 dB low; p00
+  162 / 185 Hz) into a noise plateau. partial_deficit.py: per original partial, dB the render is short at its loudest
+  within +-10 cents (cap 20), A-weighted mean:
+  | | p00 | p02 | p01 | p03 |
+  | model | 8.4 | 9.7 | 3.8 | 3.9 |
+  | sine banks static / true / random | 0.2 / 0.3 / 1.6 | 0.4 / 0.5 / 1.1 | 0.9 / 0.9 / 3.2 | 0.4 / 0.4 / 1.3 |
+  | repro 2048 / 4096 / 8192 | 8.9 / 6.7 / 6.8 | 7.0 / 1.5 / 2.4 | 0.9 / 0.8 / 1.1 | 8.6 / 0.2 / 5.5 |
+  | ref 2048 / 8192 | 3.2 / 0.4 | 4.1 / 0.2 | 0.4 / 0.1 | 5.5 / 0.0 |
+  | lat16 / lat128 / enclogstft | 8.0 / 8.9 / 8.0 | 9.0 / 8.7 / 9.7 | 1.9 / 2.3 / 4.2 | 3.3 / 4.2 / 5.5 |
+  | madv1 / factory | 10.9 / 15.3 | 14.4 / 17.7 | 4.8 / 10.6 | 4.2 / 16.6 |
+  Fine <~4 dB, bad >~7. Caveats: the +-10 cents tolerance was chosen after seeing p03; the airy-era splice verdicts
+  partly disagree (top_orig 8.2 / 9.8 was heard as "airy", lo_orig 4.8 / 6.7 was not called an improvement).
+- Data: drone_sampled = 34 sampled-instrument drones (organ, strings, glass, psaltery, harmonica), 79 min. Partials sit
+  on A440 12-TET pitches and harmonics; the close pairs are detuned unison voices. 24 random 16 s segments: the
+  partials carrying 90% of each segment's energy fall on 98 distinct 10-cent groups.
+- gridbank_probe.py: the static sine bank with every partial snapped to a fixed grid (5 cents: 1834 oscillators
+  30 Hz-6 kHz; 10 cents: 917); deficit 0.8 / 0.4 / 0.2 / 0.6 and 0.5 / 0.4 / 0.2 / 0.1. Page v15: original, model, exact
+  sine bank, grid 10 c, grid 5 c.
