@@ -673,3 +673,15 @@ vs 2.527 noise; e213 p00 / p02 0.473 / 0.336 vs 0.618 / 0.480; scripts). Rerun _
 (queue_scw2.sh, scores into ~/stft_scw2.log).
 Latent runs: ~33 epochs/h each side by side, so the 4 h cap stops them near epoch 130; compare with the control's own
 e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
+
+### 2026-10-25 06:15 CET — heavy-vs-airy: 128 latents don't free the detail
+- lat128 / lat16 (from scratch, 213 epochs, done 05:33). All latents active (experiments/tonal/active_latents.py: KL 5.6-7.6
+  nats per dim per frame, total 12 / 118 / 670 nats/frame for 2 / 16 / 128), so the decoder really gets 64x the information.
+- finestats above 2 kHz, p00 / p02, lat128 vs 2-latent e213: frame corr 0.99/0.98 vs 0.99/0.98 (orig 0.83/0.72), spread
+  3.8/2.4 vs ~4/2.3 dB (orig 7.5/6.0), peaks 2.4/0.2 vs ~2.2/0.2% (orig 4.9/2.9). lat16 the same. Unchanged.
+- tonal20 t2 p00-p03: lat128 3.59 0.23 3.71 0.06, lat16 3.70 0.12 3.29 0.04 (e130 control 4.42 0.54 4.50 0.14): somewhat
+  better peaks and envelopes (env20 2.57 vs 3.49), the fine detail not.
+- Reading: not a latent-count bottleneck. Caveat: the encoder sees a torchaudio MelSpectrogram (n_fft 400, ~9 ms, linear
+  power + LayerNorm), where the 2-8 kHz band of the drone is numerically tiny and far coarser than the 23 Hz bins: the
+  detail may simply not reach the encoder. Otherwise it is the deterministic decoder averaging (regression to the mean).
+- Page: Phasiness Check v6 (orig, 2, 16, 128 latents). scw2 (whitened SC) training since 05:34.
