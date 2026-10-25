@@ -865,3 +865,9 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   p03 regressed: its 1050 / 1080 Hz partials stayed in the STFT part, whose hybrid playback locks tonal peaks.
 - Rerun with the STFT part's tonal locking off (tonal_db 100; onsets keep coherent phase) so steady tones can only
   come from the oscillators.
+- 23:30 No tonal locking in the STFT part (TONAL_DB=100), tied, all 8 (deficit / envelope / onset):
+  | drone | 2.2 .91 .77 | 1.1 .96 .14 | 1.0 .95 .88 | 4.6 .66 .40 |   (current 8.4 / 3.8 / 9.7 / 3.9)
+  | percussion | - .98 .78 | 7.4 .97 .60 | - .97 .56 | - .97 .64 |   (current env .96-.97, onsets .47-.60)
+  Oscillators carry 100 / 78 / 100 / 82% (drone), 79 / 59 / 58 / 38% (percussion: they take the drum tones; hits stay
+  sharp by the numbers). Drone p03 envelope corr dropped (.66 vs .78). Page v16: drone and percussion, original /
+  current model / universal (fitted, level-matched).
