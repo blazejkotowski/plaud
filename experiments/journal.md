@@ -665,3 +665,11 @@ User (going to sleep): next test is many latents, for a clear answer. drone_samp
 the 2048 recipe from scratch (the e213 control was the same recipe throughout: 2048q, 2048q_c, 2048), latents 2 ->
 128 / 16, stopped at 213 epochs (4 h cap). Smoke test (4 min, 3 epochs, shared GPU): trains, val_loss 1.67, encoder head
 256 = 2 x 128. Queued behind the hfw tests (queue_lat.sh), scored by after_lat.sh (t2, t8, mags, finestats).
+Result (02:10 CET; the clocks went back at 03:00 CEST): _hfw4 changes nothing (finestats p00 / p02: spread 4.3 / 2.4 dB,
+frame corr 0.99 / 0.98, peaks 2.3 / 0.2%; tonal20 t2 4.04 / 4.66, hf20 3.13). _scw went silent (tonal20 20, mags NaN): a
+muted batch (RandomMute) has zero level and the whitened SC divided by it. Fixed in StftSynth: level floored at -80 dB
+and the weights normalised to mean 1, so a muted batch gives exactly the plain SC (checked: 9.432 vs 9.446 muted, 2.526
+vs 2.527 noise; e213 p00 / p02 0.473 / 0.336 vs 0.618 / 0.480; scripts). Rerun _scw2 queued after the latent runs
+(queue_scw2.sh, scores into ~/stft_scw2.log).
+Latent runs: ~33 epochs/h each side by side, so the 4 h cap stops them near epoch 130; compare with the control's own
+e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.

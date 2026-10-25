@@ -352,9 +352,12 @@ class StftSynth(BaseSynth):
     if self._sc_whiten == 1:
       # each bin scaled by the target's RMS over the batch and frames, smoothed over +-8 bins (~third octaves up high)
       lvl = F.avg_pool1d(tgt.pow(2).mean(dim=(0, 2)).view(1, 1, -1), 17, 1, 8, count_include_pad=False).view(1, -1, 1)
-      lvl = torch.maximum(lvl, 1.0e-6 * lvl.amax())                              # bins 60 dB under the loudest: as if at that
+      # bins 60 dB under the loudest count as if at that, and never under the -80 dB floor of the plain form: a muted
+      # batch (RandomMute) has no level at all, and dividing by it sent the decoder to silence
+      lvl = torch.clamp(torch.maximum(lvl, 1.0e-6 * lvl.amax()), min=1.0e-8)
       v = w.sqrt() / torch.sqrt(lvl)
-      sc = torch.linalg.norm((tgt - mag) * v) / torch.sqrt(torch.linalg.norm(tgt * v) ** 2 + 1.0e-8)
+      v = v / v.mean()                                                            # a level-less (muted) batch: the plain form
+      sc = torch.linalg.norm((tgt - mag) * v) / torch.sqrt(torch.linalg.norm(tgt * v) ** 2 + floor ** 2)
     else:
       sc = torch.linalg.norm((tgt - mag) * w.sqrt()) / torch.sqrt(torch.linalg.norm(tgt * w.sqrt()) ** 2 + floor ** 2)
     loss = self.mag_loss_weight * (log_l1 + sc)
