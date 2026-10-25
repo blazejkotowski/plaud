@@ -153,6 +153,10 @@ def main(cfg: DictConfig) -> None:
     resampling_factor=resampling_factor,
     latent_smoothing_kernel=int(cfg.model.latent_smoothing_kernel),
     decoder_gru_layers=int(cfg.model.decoder_gru_layers),
+    # model.encoder_input: 'mel' (default), 'logmel' or 'logstft'; model.encoder_n_fft for the latter two
+    n_melbands=int(getattr(cfg.model, 'n_melbands', 128)),
+    encoder_input=str(getattr(cfg.model, 'encoder_input', 'mel')),
+    encoder_n_fft=int(getattr(cfg.model, 'encoder_n_fft', 2048)),
     decoder_temporal_stride=int(getattr(cfg.model, 'decoder_temporal_stride', 1)),
     # model.transient_gate: feature name gating model.transient_synth (index into model.synths), e.g. onset / 1
     transient_gate=str(getattr(cfg.model, 'transient_gate', '') or ''),

@@ -69,7 +69,9 @@ class VariationalEncoder(nn.Module):
                latent_size: int = 16,
                resampling_factor: int = 32,
                n_melbands: int = 128,
-               streaming: bool = False):
+               streaming: bool = False,
+               input_kind: str = 'mel',
+               input_n_fft: int = 2048):
     """
     Arguments:
       - sample_rate: int, the sample rate of the input audio
@@ -78,6 +80,9 @@ class VariationalEncoder(nn.Module):
       - resampling_factor: int, the factor by which to downsample the mfccs
       - n_mfcc : int, the number of mfccs to extract
       - streaming: bool, streaming mode (realtime)
+      - input_kind: str, 'mel' (linear-power mel, n_fft 400: the default), 'logmel' (log mel, input_n_fft, hop =
+        resampling_factor) or 'logstft' (log magnitude of every input_n_fft bin, hop = resampling_factor)
+      - input_n_fft: int, FFT size of the 'logmel' / 'logstft' inputs
     """
     super().__init__()
 
@@ -85,17 +90,36 @@ class VariationalEncoder(nn.Module):
 
     self.resampling_factor = resampling_factor
     # self.mfcc = MFCC(sample_rate = sample_rate, n_mfcc = n_mfcc)
-    self.melspec = MelSpectrogram(sample_rate, n_mels=n_melbands)
+    self._input_kind = input_kind
+    self._log_input = input_kind != 'mel'
+    self._n_fft = int(input_n_fft)
+    self._hop = int(resampling_factor)
+    self.register_buffer('_window', torch.hann_window(self._n_fft), persistent=False)
+    if input_kind == 'logmel':
+      self.melspec = MelSpectrogram(sample_rate, n_fft=self._n_fft, hop_length=self._hop, n_mels=n_melbands)
+    else:
+      self.melspec = MelSpectrogram(sample_rate, n_mels=n_melbands)
+    n_in = self._n_fft // 2 + 1 if input_kind == 'logstft' else n_melbands
 
-    self.normalization = nn.LayerNorm(n_melbands)
+    self.normalization = nn.LayerNorm(n_in)
 
-    self.gru = nn.GRU(n_melbands, layer_sizes[0], batch_first = True)
+    self.gru = nn.GRU(n_in, layer_sizes[0], batch_first = True)
     self.register_buffer('_hidden_state', torch.zeros(1, 1, layer_sizes[0]), persistent=False)
 
     self.bottleneck = _make_sequential(layer_sizes)
 
     self.mu_logvar_out = nn.Linear(layer_sizes[-1], 2*latent_size)
 
+
+  def spectrum(self, audio: torch.Tensor) -> torch.Tensor:
+    """The encoder's input frames [batch_size, n_in, n_frames] for audio [batch_size, n_samples]."""
+    if self._input_kind == 'logstft':
+      spec = torch.stft(audio, self._n_fft, self._hop, window=self._window, center=True, return_complex=True).abs()
+    else:
+      spec = self.melspec(audio)
+    if self._log_input:
+      spec = torch.log(spec + 1.0e-5)
+    return spec
 
   def forward(self, audio: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
     """
@@ -110,8 +134,8 @@ class VariationalEncoder(nn.Module):
     if audio.dim() == 3:
       audio = audio.sum(dim=1)
 
-    # Calculate Mel spectrogram
-    melspec = self.melspec(audio)
+    # Calculate Mel spectrogram (or the log magnitude of every bin)
+    melspec = self.spectrum(audio)
 
     # Expand the Mel spectrogram to match the audio length
     melspec = F.interpolate(melspec, size = audio.shape[-1], mode = 'nearest')

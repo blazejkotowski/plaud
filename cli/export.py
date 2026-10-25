@@ -294,7 +294,9 @@ class ScriptedDDSP(nn_tilde.Module):
 
     self.enc_ratio = ratio
     self.enc_frame = frame
-    self.enc_ctx = int(math.ceil(max(frame, 512) / ratio)) * ratio
+    # the encoder's own analysis window needs as much context (2048 for the 'logmel' / 'logstft' inputs)
+    enc_win = int(enc._n_fft) if enc is not None and bool(enc._log_input) else 0
+    self.enc_ctx = int(math.ceil(max(frame, 512, enc_win) / ratio)) * ratio
     self.enc_latents = latents
     self.enc_features = n_features
     k = int(getattr(self.pretrained, '_latent_smoothing_kernel', 1))
@@ -375,7 +377,7 @@ class ScriptedDDSP(nn_tilde.Module):
 
     # latents: the encoder's steps (as VariationalEncoder.forward), with the context frames dropped
     # before the GRU, whose state this module keeps
-    mel = enc.melspec(xa)
+    mel = enc.spectrum(xa)
     mel = F.interpolate(mel, size=xa.shape[-1], mode='nearest')
     z = F.interpolate(mel, scale_factor=1.0 / R, mode='linear').permute(0, 2, 1)
     z = z[:, self.enc_ctx // R:, :]

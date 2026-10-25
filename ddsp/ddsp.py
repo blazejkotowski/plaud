@@ -106,6 +106,8 @@ class DDSP(L.LightningModule):
     - decoder_ratios: List[int], capacity ratios for decoder layers
     - latent_smoothing_kernel: int, smoothing kernel for latents
     - n_melbands: int, mel bands for audio encoder
+    - encoder_input: str, encoder input: 'mel' (default), 'logmel' or 'logstft' (see VariationalEncoder)
+    - encoder_n_fft: int, FFT size of the 'logmel' / 'logstft' encoder inputs
     - decoder_gru_layers: int, GRU layers in decoder
     - capacity: int, base capacity multiplier
     - learning_rate: float, optimizer LR
@@ -128,6 +130,8 @@ class DDSP(L.LightningModule):
                encoder_ratios: List[int] = [8, 4, 2],
                latent_smoothing_kernel: int = 1,
                n_melbands: int = 128,
+               encoder_input: str = 'mel',
+               encoder_n_fft: int = 2048,
                decoder_ratios: List[int] = [2, 4, 8],
                decoder_gru_layers: int = 1,
                decoder_temporal_stride: int = 1,
@@ -258,6 +262,8 @@ class DDSP(L.LightningModule):
         streaming=streaming,
         n_melbands=n_melbands,
         resampling_factor=self.resampling_factor,
+        input_kind=encoder_input,
+        input_n_fft=encoder_n_fft,
       )
 
     ## Style embeddings (optional, research): a learned vector per style label (a cluster of
