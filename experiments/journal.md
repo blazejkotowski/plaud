@@ -758,3 +758,21 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   2 dB 5.65 12.47 3.40 9.11 (= e213) | 4 dB 5.23 12.40 2.13 9.03 | 6 dB 4.92 12.33 1.73 8.90 | 10 dB 4.27 12.16 1.69 8.68.
   6 dB raises p02's 2-8 kHz level 1.2 dB (more random-phase gain); the page clips are level-matched to e213 above 2 kHz.
   Page v11: orig, e213, 4 dB, 6 dB.
+
+### 2026-10-25 20:45 CET — restart: reproduce the failure first (user: "something inherently misguided about seeking
+### the over 2 kHz fixes ... forget airy, phasy, blocky, heavy ... passage 1 and 3 are not sounding good at all ... I
+### want to hear something you generated to reproduce this problem")
+- tonal_hi (4 / 6 dB): "useless". The whole 2 kHz line of work is dropped.
+- Full-band log spectrograms (results/full_spec.png): p00 / p02 originals are stacks of steady partials from ~50 Hz
+  with most energy at 62-1000 Hz; the model smears the low partials into a noisy band, a few lines survive, p02's 60 Hz
+  comes and goes. p01 / p03 carry their energy in a few separated partials at 500-2000 Hz, which the model gets right.
+- partials.py (rendered audio, 8192-point, per octave: energy share / % of it in partial bins):
+  p00 orig 250-500 32% / 91, model 65 (oracle = original mags through our phase 79); p02 orig 125-250 37% / 94, model 56
+  (oracle 74); p01 / p03 energy at 500-2000 Hz, 100% partials in orig, model and oracle. (The 2 kHz+ bands hold 0-2% of
+  p00 / p02's energy.)
+- condmean_probe.py: the original, each frame replaced by the mean power of the 32 frames of the same passage with the
+  nearest decoder inputs (log rms, centroid, e213 latent means), hybrid 2 dB. No model involved. p00 250-500 66% (model
+  65), p02 125-250 65% (model 56); p01 / p03 ~100% like the model. Spectrograms (results/condmean_spec.png) look like the
+  model's on p00 / p02 (smeared low partials, intermittent 60 Hz on p02). Reading: on p00 / p02 the low partials'
+  fine structure changes in ways the decoder's inputs don't determine, so any regression outputs a blur, and the
+  playback turns a blurred spectrum into noise. Page v12: original, model, reproduction. Awaiting the ear.
