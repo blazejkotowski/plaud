@@ -795,3 +795,17 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   more than 60-250 Hz, and p00's dense partials run up to ~3 kHz; the measure needs a perceptual weighting and must be
   checked against every judged clip before use.
 - Page v13: original, reproduction at 2048 / 4096 / 8192 (level-matched to the original).
+- 21:40 User on the resolution ladder: "maybe it is a bit better, but it's not really fixing the problem fully".
+- partial_motion.py (20 strongest partials, 16384-point, level RMS around a 4 s average / share at 1-10 Hz):
+  orig p00 4.71 / 34%, p02 4.47 / 28%; model 6.41 / 45, 6.73 / 57 (jitter: unresolved neighbours leak in); oracle 8192
+  5.07, 5.36 (~orig); repro 8192 2.37, 2.06 (static). Two faults: jitter at 2048, static once averaged.
+- sinebank_probe.py: 461 / 269 / 199 / 139 partials (p00-p03, 65536-point peaks, carrying 89 / 61 / 94 / 79% of the
+  energy). Averaged amplitudes with the true frequencies: motion still 2.42 / 2.18, so beating of close pairs is not the
+  motion. Partials with their true slow amplitude (1.37 s demod), constant phase: 3.98 / 3.91 (true phase 4.03 / 3.96):
+  the motion is each partial's own slow level change, not pitch. Averaging over the inputs removes 7.4 / 5.2 dB RMS of
+  it on p00 / p02 (half its power below 0.12 / 0.31 Hz); p01's top partials keep theirs (6.58 vs 6.71: they follow the
+  loudness).
+- swell_probe.py: same sine bank + same residual (2048 conditional mean), amplitudes avg / true / random (avg x an
+  independent Gaussian log-swell per partial with the removed swell's RMS and spectrum). Motion p00 / p02: avg 2.34 /
+  2.08, true 4.49 / 3.96, random 4.95 / 4.51, orig 4.71 / 4.47. Page v14: original, model, static, true, random
+  (level-matched to the original).
