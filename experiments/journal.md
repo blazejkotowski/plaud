@@ -718,3 +718,17 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   | madv2 (0.5, fm 2.0) | 11.4 / 11.3 | 0.91 / 0.92 | 4.6 / 4.5 | 9.24 6.88 5.67 0.89 | 13.10 |
   madv1 overshoots the spread (valleys too deep) and doubles hf20; madv2 breaks the sound (p01 tonal 6.88). Page v7.
 - 19:35 next: madv05l (gen 0.05, fm 0.5) and madv1l (0.1, fm 0.5), 45 min each from e213.
+- 19:45 User on madv (page v7): "it's not good at all, it just adds a modulated high frequency signal to the mix, it
+  doesn't have much to do with the reconstructed audio". An unconditional detail D invents texture. madv05l / madv1l
+  stopped at ~19:40 (PLANC restarted). Direction dropped.
+- Harmonic check (librosa pyin, 30-600 Hz): p00 / p02, the heavy passages, are unpitched (voiced 0% / 1%), so their
+  high partials are not harmonics of a fundamental; an f0 input would not help there.
+- CORRECTION: finestats on the rendered audio (not the decoder's magnitudes), 2-8 kHz... 2-16 kHz:
+  | | p00 spread / frame / bin / peaks | p02 |
+  | orig | 7.5 / 0.83 / 0.53 / 4.9% | 6.0 / 0.72 / 0.36 / 2.9% |
+  | e213 final_t2 | 7.0 / 0.83 / 0.40 / 4.5% | 6.1 / 0.75 / 0.33 / 2.8% |
+  | factory model | 6.5 / 0.77 / 0.42 / 3.3% | 5.8 / 0.71 / 0.34 / 2.3% |
+  | fine_orig (airy) | 7.8 / 0.83 / 0.51 / 5.0% | 6.4 / 0.74 / 0.35 / 3.3% |
+  Playback's random phase restores the statistics; only p00's bin corr separates heavy from airy, p02 nothing. The
+  "frozen detail" on the magnitudes that steered lat / enc / madv is not what is heard. Stop steering by it.
+- Page v8: original, e213, factory model, splice (e213 < 2 kHz, factory above; experiments/tonal/splice_factory.py).
