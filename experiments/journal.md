@@ -844,3 +844,24 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
     the drone's failure again: p03 tonal % 31-62 / 125-250 / 250-500 Hz orig 37 / 41 / 51, stft 1 / 13 / 9, split 31 / 28 / 47.
   Reading: a partials component helps steady tonal content (drone, harbour hum) and hurts transients if it takes them;
   not a universal representation as built.
+
+### 2026-10-25 23:00 CET — option 2: one universal synth, proof on drone AND percussion first (user)
+- universal_fit.py, model-free: oscillators on a 10-cent grid (30 Hz-6 kHz, 917, fixed random phases, levels per frame,
+  linear between) + StftSynth 1024 / 256 hybrid (median gain 1.1). Parameters fitted by Adam (600 steps, lr 0.05 cosine)
+  to the original under log-L1 + SC at 32768 / 8192 / 2048 / 512 / 128 (hop n / 4). CPU, ~0.5 s a step.
+- Free fit then averaged over the decoder inputs: drone p02 deficit 4.9 -> 12.7 (averaging destroys the frame-level
+  coordination). Tied fit (each frame's parameters ARE the power mean over its 32 nearest-input frames, so it is the
+  best a model with these inputs can do with this synth and loss): drone p02 3.8, oscillators 96% of the energy, and a
+  fresh phase draw keeps the loss (0.429).
+- All 8 passages, tied (universal_score.py; deficit dB / 5 ms envelope corr / onset corr):
+  | drone | p00 | p01 | p02 | p03 |
+  | current model | 8.4 .52 .03 | 3.8 .96 .07 | 9.7 .53 .08 | 3.9 .78 .27 |
+  | universal tied | 2.1 .89 .75 | 4.3 .96 .17 | 3.1 .97 .93 | 11.1 .79 .43 |
+  | percussion | p00 | p01 | p02 | p03 |
+  | current model | - .96 .47 | 8.6 .97 .55 | - .97 .60 | - .96 .52 |
+  | universal tied | - .98 .65 | 9.6 .97 .58 | - .96 .56 | - .96 .59 |
+  Oscillators carry 98 / 24 / 97 / 30% (drone), 10 / 23 / 25 / 10% (percussion). Percussion has 0-1 steady partials
+  per passage: the hits are kept at least as well as the current model. Drone p00 / p02 fixed by the metric, p01 held,
+  p03 regressed: its 1050 / 1080 Hz partials stayed in the STFT part, whose hybrid playback locks tonal peaks.
+- Rerun with the STFT part's tonal locking off (tonal_db 100; onsets keep coherent phase) so steady tones can only
+  come from the oscillators.

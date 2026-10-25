@@ -1,0 +1,65 @@
+"""Scores for the universal-synth proof (universal_fit.py): drone partial deficit (partial_deficit.py; fine <~4 dB) and,
+on percussion, how well the hits survive: 5 ms envelope correlation with the original and onset correlation (positive
+envelope steps), with partial deficit for its pitched content. The current models are the reference.
+
+  python experiments/tonal/universal_score.py
+"""
+
+import os
+import sys
+
+import numpy as np
+import soundfile as sf
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import linefidelity as lf  # noqa: E402
+from partial_deficit import deficit  # noqa: E402
+
+R, S = os.path.join(HERE, "results"), os.path.join(ROOT, "experiments/stft/results")
+SETS = {
+  "drone": (f"{S}/drone_sampled_stft_sharp2048/mags/{{}}_orig.wav",
+            [("current model", f"{S}/drone_sampled_stft_sharp2048/final_t2/{{}}_recon.wav"),
+             ("universal, tied", f"{R}/universal_drone_sampled_stft_sharp2048/avg/{{}}_recon.wav"),
+             ("tied, no locking", f"{R}/universal_drone_sampled_stft_sharp2048_t100/avg/{{}}_recon.wav")]),
+  "percussion": (f"{S}/percussion_stft_sharp/last_hm1.1/{{}}_orig.wav",
+                 [("current model", f"{S}/percussion_stft_sharp/last_hm1.1/{{}}_recon.wav"),
+                  ("universal, tied", f"{R}/universal_percussion_stft_sharp/avg/{{}}_recon.wav"),
+                  ("tied, no locking", f"{R}/universal_percussion_stft_sharp_t100/avg/{{}}_recon.wav")]),
+}
+
+
+def env(x):
+  n = len(x) // 240 * 240
+  return 10 * np.log10((x[:n] ** 2).reshape(-1, 240).mean(1) + 1e-12)
+
+
+def mono(p):
+  x, fs = sf.read(p, dtype="float64")
+  return x if x.ndim == 1 else x.mean(1)
+
+
+def main():
+  for name, (orig, clips) in SETS.items():
+    print(f"== {name}: deficit dB | envelope corr | onset corr, per passage p00-p03")
+    for label, pat in clips:
+      row = []
+      for p in ["p00", "p01", "p02", "p03"]:
+        if not os.path.exists(pat.format(p)):
+          row.append("      -        "); continue
+        lf.ORIG = orig
+        f, Po = lf.spectrum(orig.format(p))
+        _, Pr = lf.spectrum(pat.format(p))
+        pk = lf.partials(f, Po)
+        d = deficit(f, Po, Pr, pk) if len(pk) else float("nan")                    # no partials: nothing to lose
+        eo, ey = env(mono(orig.format(p))), env(mono(pat.format(p)))
+        n = min(len(eo), len(ey))
+        c = np.corrcoef(eo[:n], ey[:n])[0, 1]
+        o = np.corrcoef(np.maximum(np.diff(eo[:n]), 0), np.maximum(np.diff(ey[:n]), 0))[0, 1]
+        row.append(f"{d:5.1f} {c:4.2f} {o:4.2f}")
+      print(f"  {label:16s} " + " | ".join(row))
+
+
+if __name__ == "__main__":
+  main()
