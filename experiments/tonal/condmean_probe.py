@@ -4,7 +4,8 @@ whose decoder inputs are nearest: loudness (rms) and spectral centroid (librosa,
 drone e213 encoder's 2 latent means. That conditional mean is rendered with the model's playback (hybrid, 2 dB). If
 the inputs leave p00 / p02 under-determined, this sounds like the model there, and p01 / p03 stay fine.
 
-  python experiments/tonal/condmean_probe.py [K] [same]    (same: neighbours from the same passage only)
+  python experiments/tonal/condmean_probe.py [K] [same|all] [N_FFT]    (same: neighbours from the same passage only;
+      N_FFT: the STFT the mean is taken in and rendered from, default 2048 as the model; hop 256 always)
 """
 
 import os
@@ -32,11 +33,12 @@ PS = ["p00", "p01", "p02", "p03"]
 def main():
   K = int(sys.argv[1]) if len(sys.argv) > 1 else 32
   same_only = len(sys.argv) > 2 and sys.argv[2] == "same"
+  N = int(sys.argv[3]) if len(sys.argv) > 3 else 2048
   cfg = OmegaConf.load(os.path.join(ROOT, f"configs/research_stft/{RUN}.yaml"))
   model = DDSP.load_from_checkpoint(os.path.join(ROOT, f"training/research/synth/stft_{RUN}/last-v1.ckpt"),
                                     control_space=build_control_space(cfg.model.control_space), map_location="cpu",
                                     weights_only=False, device="cpu").eval()
-  syn = StftSynth(n_fft=2048, phase="hybrid", tonal_db=2.0, median_gain=1.1, device="cpu")
+  syn = StftSynth(n_fft=N, phase="hybrid", tonal_db=2.0, median_gain=1.1, device="cpu")
   xs, Ps, F = {}, {}, []
   for p in PS:
     x, fs = sf.read(os.path.join(MAGS, f"{p}_orig.wav"), dtype="float32")
@@ -54,7 +56,7 @@ def main():
   allF = (allF - allF.mean(0)) / (allF.std(0) + 1e-9)
   allP = np.concatenate([Ps[p] for p in PS], 1)
   tree = cKDTree(allF)
-  out = os.path.join(HERE, "results", f"condmean_k{K}" + ("_same" if same_only else ""))
+  out = os.path.join(HERE, "results", f"condmean_k{K}" + ("_same" if same_only else "") + (f"_n{N}" if N != 2048 else ""))
   os.makedirs(out, exist_ok=True)
   start = 0
   for p in PS:

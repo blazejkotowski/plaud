@@ -776,3 +776,22 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   model's on p00 / p02 (smeared low partials, intermittent 60 Hz on p02). Reading: on p00 / p02 the low partials'
   fine structure changes in ways the decoder's inputs don't determine, so any regression outputs a blur, and the
   playback turns a blurred spectrum into noise. Page v12: original, model, reproduction. Awaiting the ear.
+- 21:10 User on the reproduction: "yeah this is roughly correct". The failure is reproduced without the model.
+- Mechanism (results: low_zoom / p00_zoom spectrograms; spacing from a 32768-point time-mean spectrum, partials within
+  40 dB of the loudest): energy-weighted median gap between neighbouring partials p00 12 Hz, p02 13 Hz vs p01 34, p03 31;
+  energy in partials < 23 Hz from a neighbour p00 75%, p02 91% vs p01 31%, p03 11%. p00 has pairs 2-3 Hz apart
+  (139.2/141.4, 224.1/226.3, 131.1/134.0), pulsing. The 2048 analysis (23 Hz bins, Hann lobe +-47 Hz) leaves these
+  unresolved: their bins beat, the decoder's inputs can't predict the beating, so it (or any regression) outputs the
+  average, and the playback renders an averaged cluster as noise.
+- Resolution test, model-free (condmean_probe.py K=32 same N; and the oracle = original mags through hybrid at N), share
+  of the main octave's energy in partial bins (partials.py):
+  | | 2048 | 4096 | 8192 | orig |
+  | p02 125-250 oracle / repro | 74 / 65 | 92 / 94 | 96 / 96 | 94 |
+  | p00 250-500 oracle / repro | 79 / 66 | 87 / 64 | 92 / 85 | 91 |
+  | p00 125-250 repro | 92 | 66 | 51 | 88 |   (the 2-3 Hz pairs: 185/196 Hz smear at 8192)
+  p01 / p03 ~100% throughout. Hybrid level falls with N (repro -0.7 / -1.8 / -3.9 dB on p00): gain calibrated for 2048.
+- Measure caveat: partials.py (energy-weighted) disagrees with the earlier splice verdicts: lo_orig (orig < 500 Hz) scores
+  as clean as ref, hi_orig like the model, while the user heard hi_orig as the improvement. The ear weighs 0.5-5 kHz far
+  more than 60-250 Hz, and p00's dense partials run up to ~3 kHz; the measure needs a perceptual weighting and must be
+  checked against every judged clip before use.
+- Page v13: original, reproduction at 2048 / 4096 / 8192 (level-matched to the original).
