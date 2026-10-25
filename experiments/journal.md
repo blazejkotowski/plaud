@@ -688,3 +688,14 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - 06:20 scw2 (whitened SC, fixed, 45 min from e213): trains cleanly, but the detail above 2 kHz is unchanged (p00/p02 frame corr
   0.99/0.99, spread 3.9/2.3 dB, peaks 2.3/0.1%); tonal20 t2 4.59 0.31 4.57 0.30, worse on p03; buzz 2-4 kHz +7.9 dB. Drop it.
   PLANC restarted 06:20.
+
+### 2026-10-25 09:50 CET — heavy-vs-airy: encoder input test
+- Hypothesis left after lat128: the encoder never sees the detail. Its input is torchaudio MelSpectrogram (n_fft 400,
+  linear power, LayerNorm): on the drone everything above 2 kHz is numerically tiny and far coarser than the 23 Hz bins.
+- New `model.encoder_input` (VariationalEncoder input_kind): 'mel' (default, bit-identical to before, old checkpoints
+  load), 'logmel' (log mel, n_fft 2048, hop 256) or 'logstft' (log |STFT| of all 1025 bins). VariationalEncoder.spectrum()
+  is shared with cli/export.py's streaming encode(); export's encoder context grows to the 2048 window.
+- Smoke (2 epochs each): both train, passages finite and non-silent; both export (--no_prior) and stream like nn~
+  (stream_test, buffers 512-4096: logmel 3.7+9.4%, logstft 9.3+10.7% of real time at 512, output finite).
+- Full runs: enclogmel / enclogstft (lat16 recipe, 16 latents, from scratch, 130 epochs) since 09:51, queue_enc.sh
+  scores them against lat16 e129 (~/stft_enc.log).
