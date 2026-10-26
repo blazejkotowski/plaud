@@ -14,8 +14,8 @@ for c in $cks; do
   [ -f $R/$r/$e/p03_recon.wav ] || $PY experiments/styles/eval_passages.py --config configs/factory_univ/$stem.yaml \
       --excerpts experiments/factory_univ/excerpts/$set_.json --ckpt $c --out $R/$r/$e --device cpu --n 4 > /dev/null 2>&1
 done
-args=("$set_:orig=$R/$r/${$(ls $R/$r | sort -V | head -n 1)}/{}_orig.wav" "$set_:factory=$R/factory/{}_recon.wav")
-for d in $(ls -d $R/$r/*(N/) | sort -V); do args+=("$set_:$(basename $d)=$d/{}_recon.wav"); done
+args=("${set_}:orig=$R/$r/${$(ls $R/$r | sort -V | head -n 1)}/{}_orig.wav" "${set_}:factory=$R/factory/{}_recon.wav")
+for d in $(ls -d $R/$r/*(N/) | sort -V); do args+=("${set_}:$(basename $d)=$d/{}_recon.wav"); done
 $PY experiments/tonal/universal_score.py $args
 echo "-- tonal excess (dB, all frames / quiet frames; factory first)"
 ex=("factory=$R/factory/{}_recon.wav"); for d in $(ls -d $R/$r/*(N/) | sort -V | tail -n ${TAIL:-4}); do ex+=("$(basename $d)=$d/{}_recon.wav"); done

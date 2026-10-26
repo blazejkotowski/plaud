@@ -13,11 +13,6 @@
    "rms_db": -19.6
   },
   {
-   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/That-flying-rag_jukebox-131075_002_00-00-30.wav",
-   "start": 0,
-   "rms_db": -20.0
-  },
-  {
    "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/La-veeda_jukebox-36059_002_00-00-11.wav",
    "start": 288000,
    "rms_db": -20.3
@@ -26,6 +21,11 @@
    "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/Desert-dreams_jukebox-36064_001_00-01-31.wav",
    "start": 384000,
    "rms_db": -20.1
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/Oriental-fox-trot_jukebox-61985_001_00-00-31.wav",
+   "start": 192000,
+   "rms_db": -19.6
   }
  ]
 }

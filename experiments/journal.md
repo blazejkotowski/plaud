@@ -1227,3 +1227,10 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   passages, stats / seams / tonality), export.sh (--flow_prior, stream_export.py), pack.sh. continue_from.py takes
   CONFIG_DIR / CONFIG_STEM / OUT_DIR env; universal_score.py scores sets outside its table.
 - 12:50 machine_halls short test (04_machine_halls, stereo, 20 min); stereo trains at ~2.5 epochs/min.
+- 13:11 machine_halls short test (stereo, 20 min, e49), vs the factory model (mono, noise bands) on 4 passages, deficit dB
+  / 5 ms env / 100 ms env / onset: factory 8.5 .69 .97 .06 | 13.1 .29 .65 .03 | 14.6 .22 .53 .04 | 9.8 .73 .95 .15; e49
+  1.5 .59 .89 .04 | 1.6 .41 .72 .14 | 1.2 .18 .63 .04 | 3.1 .76 .97 .17. Partials far better, tonal excess lower (4.7 / 2.8 /
+  1.3 / 2.8 vs 5.5 / 4.4 / 5.8 / 3.5 dB); the 100 ms envelope trails the factory model on passage 1 (.89 vs .97), better on 2-3.
+  jukebox_jazz excerpts: one of make_subsets' four was a 12.7 s file (shorter than 16 s); replaced by the next valid one.
+  curve.sh had a zsh bug ("$set_:orig" read as a modifier): braces.
+- 15:30 machine_halls 2 h continuation (04_machine_halls_long, from the short test's last.ckpt).
