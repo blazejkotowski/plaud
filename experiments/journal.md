@@ -1164,3 +1164,9 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   streamed .40, filled .38; median flatness .012 / .017 / .028. Rejected: the fast motion's waveform does matter to the
   peaks after all (randphase kept each dimension's own spectrum shape; white high-passed noise doesn't). Offline 48 steps
   .34, T 1.15 .37: the streamed 24-step crossfaded output is the most tonal of the generations.
+- 11:53 harbour_c64 (cache from harbour e349, 23 files 74 min; 64 ch, lr 1e-4, 20 min): streamed seams 1.10 / 1.15 /
+  1.00 / 1.12, 13.8% of real time. Stats vs real: loudness mean -0.83 real std (quieter), onsets 6.3/s vs 4.0, flux 59.9
+  vs 46.3, latents' share above 16 Hz .49 / .47 vs .67 / .64. Caveat for every set: the styles come from held-out
+  windows (the last 5% of each file: fades and endings), the real reference from training windows. Page: harbour added.
+- Interface brief for the plugin designer: Claude Docs "PLAUD flow-prior models: interface brief". Zip of the two exports
+  in ~/Downloads/plaud_flow_prior_2026-10-26.zip.
