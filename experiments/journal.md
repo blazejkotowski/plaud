@@ -1157,3 +1157,10 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   1 thread, pad moved at 8 s. drone e449 + drone_c64 / percussion e394 + percussion_c64 (results/*_flow.ts): buffer 512
   prior 14.1% + decode 10.3%, worst call 6.7 / 5.6 ms (62 / 52% of a buffer); 1024 13.8 + 6.6%; 2048 13.5 + 4.9%; all
   finite. Page v27: the export's own output for both.
+- 11:31 1 h runs (8.8M, lr 1e-4): overfit (val drone .47 -> .53, percussion .71 -> .73), stats no better than 20 min
+  64-channel ones (drone latents above 16 Hz still .27 / .20 vs .39 / .32). The 20 min 64-channel models stay.
+- texture_fill.py (noise high-passed at 16 Hz added to the latents to match real power above 16 Hz): latents' step gap
+  halves, but the audio gets noisier: energy in spectral peaks (60 Hz-5 kHz, 6 dB over the +-7-bin mean) real .46,
+  streamed .40, filled .38; median flatness .012 / .017 / .028. Rejected: the fast motion's waveform does matter to the
+  peaks after all (randphase kept each dimension's own spectrum shape; white high-passed noise doesn't). Offline 48 steps
+  .34, T 1.15 .37: the streamed 24-step crossfaded output is the most tonal of the generations.
