@@ -998,3 +998,9 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   oscillators; the mixed loss does. No metric gain, the option stays off.
 - 05:03 EnvelopeLoss with a 5 ms term (smooth_ms 5 / 20 / 100), 20 min: harbour_stft_univ_env5 (from _cont),
   drone_sampled_stft_univ_env5 (from the long run). Target: 5 ms envelope / onsets on harbour p00-p02, drone p03.
+- 05:25 5 ms term (20 min): harbour _env5 0.0 .65 .91 .14 | 3.4 .48 .91 .14 | 4.5 .69 .97 .09 | 0.6 .71 .99 .09 (5 ms now
+  >= the StftSynth model on p00 / p01 / p03, p02 .69 vs .80; p00 onsets .14 vs _cont .09, model .21). Drone _env5
+  1.8 .44 .92 .07 | 0.3 .97 .99 .01 | 1.5 .46 .98 .06 | 0.0 .58 .98 .09: p03 5 ms .53 -> .58 but p00 100 ms .96 -> .92
+  (fails the criterion): drone stays at the long run's e449.
+- 05:28 harbour_stft_univ_long (1 h from _env5) and percussion_stft_univ_env5 (5 ms term, 20 min from e394).
+  queue_cont.sh takes RUN=ckpt:PATH for an exact checkpoint.
