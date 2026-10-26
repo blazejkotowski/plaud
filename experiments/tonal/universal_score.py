@@ -29,6 +29,8 @@ SETS = {
                  [("current model", f"{S}/percussion_stft_sharp/last_hm1.1/{{}}_recon.wav"),
                   ("universal, tied", f"{R}/universal_percussion_stft_sharp/avg/{{}}_recon.wav"),
                   ("tied, no locking", f"{R}/universal_percussion_stft_sharp_t100/avg/{{}}_recon.wav")]),
+  "harbour": (f"{S}/harbour_stft_sharp/last_hm1.1/{{}}_orig.wav",
+              [("current model", f"{S}/harbour_stft_sharp/last_hm1.1/{{}}_recon.wav")]),
 }
 
 

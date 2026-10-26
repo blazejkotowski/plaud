@@ -953,3 +953,11 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - 02:11 Long runs (queue_cont.sh): drone_sampled_stft_univ_long (from _env3, EnvelopeLoss 0.3) and
   percussion_stft_univ_long (from _env, 0.1), 2 h side by side, checkpoints every 5 epochs. Page v19: the passing
   short-test models.
+- The proof's drone 5 ms envelope corr (.91 / .95 on p00 / p02) re-rendered from its tied levels with fresh
+  oscillator phases (Bank seeds 1-3): .38-.39 / .41-.44, the trained model's range (.43 / .48). The fit had matched the
+  original's beating with the phases it was fitted with; no model gets those at runtime. On the dense drones the 5 ms
+  envelope corr measures beating phase, not a fault; p03 (.45 vs the model's .78, less dense) stays open.
+- Next set prepared: configs/research_stft/harbour_stft_univ.yaml (seed from harbour_stft_sharp, tonal loss + EnvelopeLoss
+  0.3 from the start, 20 min); universal_score.py knows harbour (current model deficit 9.9 / 10.4 / 9.7 / 15.9 dB, 100 ms
+  env .92 / .91 / .98 / .98). queue_univ.sh generalised (harbour seed, EXPORT=1 eval_univ.sh per run); after.sh starts it
+  when the long runs have scored.
