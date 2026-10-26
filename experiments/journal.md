@@ -1234,3 +1234,10 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   jukebox_jazz excerpts: one of make_subsets' four was a 12.7 s file (shorter than 16 s); replaced by the next valid one.
   curve.sh had a zsh bug ("$set_:orig" read as a modifier): braces.
 - 15:30 machine_halls 2 h continuation (04_machine_halls_long, from the short test's last.ckpt).
+- 15:24 underground short test (05_underground, stereo, 20 min) started next to the machine_halls long run (PLANC stays
+  held by the long run; train.sh with NO_HOLD=1 so the short test's end does not restart it).
+- 15:46 underground short test (e29, ran at ~1.5 epochs/min next to the machine_halls run), vs the mono factory model, deficit
+  dB / 5 ms / 100 ms / onset: factory 13.8 .22 .64 .01 | 13.8 .44 .89 .00 | 8.3 .76 .78 .03 | 15.6 .74 .98 .02; e29 0.0 .23 .68
+  .07 | 0.0 .50 .91 .05 | 14.1 .97 .99 .14 | 12.0 .78 .99 .01. Better everywhere but the deficit of passage 3 (14.1 vs 8.3 dB);
+  tonal excess 6.3 / 4.6 / 2.9 / 4.1 vs 7.5 / 5.3 / 5.2 / 5.0 dB. 2 h continuation (05_underground_long) started; watch
+  passage 3's partials.
