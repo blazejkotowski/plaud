@@ -147,7 +147,8 @@ class StftSynth(BaseSynth):
   because random phases overlap-add incoherently.
 
   Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, harmonise, limiting);
-  `waveshaping_factor` is the coherence knob here: the share of random phase added (0 coherent, 1 noise).
+  `waveshaping_factor` is the shape knob ('Shape'): a level-compensated saturation of the output (see _saturate); it was
+  a phase scramble (share of random phase, 0 coherent .. 1 noise) until 2026-10-26, nearly inaudible and up to 1.8x too loud.
 
   Arguments:
     - n_fft: int, window length (Hann); resampling_factor is the hop and must divide n_fft
@@ -395,14 +396,6 @@ class StftSynth(BaseSynth):
         gain = gain * (self._incoherent_gain * self._median_gain)
       else:
         phi, gain = self._phase(mag.detach(), s_prev, phi_prev, self._rise_prev if self._streaming else torch.zeros(0, 0, 0))
-        scramble = max(0.0, min(waveshaping_factor, 1.0))
-        if scramble > 0.0:
-          phi = phi + scramble * (torch.rand_like(mag) * 2.0 - 1.0) * math.pi
-          # coherent bins lose their overlap-add gain as they decorrelate: a phase noise uniform in +-scramble*pi keeps
-          # c = sin(pi a) / (pi a) of the amplitude coherent; the rest overlap-adds at hop / n_fft of the power
-          c = math.sin(math.pi * scramble) / (math.pi * scramble)
-          g = 1.0 / math.sqrt(c * c + (1.0 - c * c) / (self._incoherent_gain * self._incoherent_gain))
-          gain = torch.where(gain > 1.0, gain, gain * g)
     if self._streaming:
       self._s_prev = torch.log(mag[:, :, -1].detach() + 1.0e-9)
       self._phi_prev = phi[:, :, -1]
@@ -422,7 +415,34 @@ class StftSynth(BaseSynth):
       out = y[:, N // 2:N // 2 + T * hop]
       if out.shape[-1] < T * hop:
         out = F.pad(out, [0, T * hop - out.shape[-1]])
+    if waveshaping_factor > 0.0:
+      out = self._saturate(out, max(0.0, min(waveshaping_factor, 1.0)))
     return out.unsqueeze(1)
+
+  def _saturate(self, y: torch.Tensor, ws: float) -> torch.Tensor:
+    """The shape knob on the output: lerp(u, tanh(g u), ws), g = 20 ws / (1 - ws), on u = y / (3 e) with e the signal's own
+    level (the block RMS, linear between control frames), so the saturation is the same on a quiet tail and a loud hit;
+    then each block's RMS is brought back to its pre-shaping value (loudness held). The noise gets clipped and grainy, a
+    sine-like peak squared."""
+    B, n = y.shape
+    hop = self._hop
+    T = n // hop
+    if T == 0:
+      return y
+    blocks = y[:, :T * hop].reshape(B, T, hop)
+    e = torch.sqrt((blocks * blocks).mean(-1) + 1.0e-12)                              # [B, T]
+    e_s = F.interpolate(e.unsqueeze(1), scale_factor=float(hop), mode='linear')       # [B, 1, T * hop]
+    e_s = e_s.reshape(B, T * hop)
+    u = y[:, :T * hop] / (3.0 * e_s)
+    g = (ws / (1.0 - ws + 1.0e-6)) * 20.0
+    w = (u + ws * (torch.tanh(g * u) - u)) * (3.0 * e_s)
+    r = torch.sqrt((w.reshape(B, T, hop) ** 2).mean(-1) + 1.0e-12)
+    gain = torch.clamp(e / r, 0.05, 20.0)
+    gain_s = F.interpolate(gain.unsqueeze(1), scale_factor=float(hop), mode='linear').reshape(B, T * hop)
+    out = w * gain_s
+    if n > T * hop:
+      out = torch.cat([out, y[:, T * hop:]], 1)
+    return out
 
   @torch.jit.ignore
   def analyse(self, audio: torch.Tensor) -> torch.Tensor:

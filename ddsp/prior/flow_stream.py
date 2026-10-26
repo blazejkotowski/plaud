@@ -9,7 +9,7 @@ playhead), so no single call costs a whole ODE; latency is one chunk. The first 
 
 Inlets (x: [1, C, n], one value per control frame): LFO 1..lfo_in_dim (inert: the flow has no LFO conditioning; kept
 for a stable layout), Style X, Style Y (in [0, 1] as the discrete prior's pad, mapped onto the 5-95% range of training windows' styles), Temperature
-(the scale of the starting noise; 0 -> 1), Style CFG (1 = off), Smoothing (one-pole low-pass on the output features,
+(the scale of the starting noise; 0 -> 1), Style CFG (1 = off), Smoothing (one-pole low-pass on every output control, features and latents,
 0 = off .. 0.95), Reseed Trigger (rising edge > 0.5: the next chunk starts without the past, a fresh phrase). Every
 control is read at the start of a chunk. Output: [1, D, n] de-standardised controls, what decode() takes.
 """
@@ -199,15 +199,15 @@ class FlowPriorWrapper(torch.nn.Module):
       y = torch.cat(cols, -1)
       self.clock_phase = torch.full((1,), float((ph + n) % self.clock_div), device=y.device)
     a = float(torch.clamp(x[0, c + 4].mean(), 0.0, 0.95))
-    if a > 0.0 and self.n_features > 0:
-      f = y[:, :self.n_features]
-      sm = torch.empty_like(f)
-      cur = self.smooth[:, :self.n_features, 0]
+    if a > 0.0:
+      # one-pole low-pass on EVERY control (loudness, centroid and the latents); a latent held still freezes the timbre
+      sm = torch.empty_like(y)
+      cur = self.smooth[:, :, 0]
       for i in range(n):
-        cur = a * cur + (1.0 - a) * f[:, :, i]
+        cur = a * cur + (1.0 - a) * y[:, :, i]
         sm[:, :, i] = cur
-      self.smooth[:, :self.n_features, 0] = cur
-      y = torch.cat([sm, y[:, self.n_features:]], 1)
+      self.smooth[:, :, 0] = cur
+      y = sm
     else:
       self.smooth = y[..., -1:].clone()
     return y

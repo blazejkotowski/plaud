@@ -24,9 +24,10 @@ class SineBankSynth(BaseSynth):
 
   Bends act on the grid as StftSynth's on its bins (stretch, warp, roll map each oscillator's frequency to a source
   frequency), so tones and noise move together; harmonise snaps the oscillators' power to the held notes (Harmoniser,
-  as StftSynth's bins); limit_components keeps the loudest oscillators. waveshaping_factor is StftSynth's coherence
-  knob here too: each oscillator's level is scattered frame by frame, |sqrt(1 - w) + sqrt(w) g| with g complex
-  Gaussian (mean power kept), so at 1 every sine is a narrow noise band (~ the frame rate wide).
+  as StftSynth's bins); limit_components keeps the loudest oscillators. waveshaping_factor is the shape knob ('Shape'): every oscillator's sine morphs toward a square wave as in the earlier synths (lerp(sin,
+  tanh(g sin), w), drive g = 20 w / (1 - w)), kept at the same RMS, so the loudness holds. The shaped period is played from
+  its Fourier series, odd harmonics 1..9 (one more matrix product per harmonic: ~5x the oscillator cost while the knob is
+  up), each oscillator's harmonics only below 0.45 fs; the knob at 0 is the plain sine bank.
 
   Arguments:
     - f_lo, f_hi: the grid's range in Hz (oscillators at or above fs / 2 are dropped)
@@ -75,6 +76,24 @@ class SineBankSynth(BaseSynth):
                          persistent=False)                                       # [2K, hop]
     self.register_buffer('_ramp', (torch.arange(self._hop, dtype=torch.float32, device='cpu') / float(self._hop)).view(1, 1, -1),
                          persistent=False)
+    # shape knob: the harmonics of the shaped sine, as (oscillator, harmonic) pairs, h = 1 first (the plain bank), the
+    # oscillators with h f < 0.45 fs; one table for all of them
+    hs = [1, 3, 5, 7, 9]
+    pi_, ph_, pid_ = [], [], []
+    for hid, h in enumerate(hs):
+      sel = torch.nonzero(f * h < 0.45 * float(fs)).view(-1)
+      pi_.append(sel); ph_.append(torch.full_like(sel, h)); pid_.append(torch.full_like(sel, hid))
+    pair_idx, pair_h, pair_hid = torch.cat(pi_), torch.cat(ph_), torch.cat(pid_)
+    wp = w[pair_idx] * pair_h.to(torch.float64)
+    self.register_buffer('_pair_idx', pair_idx, persistent=False)
+    self.register_buffer('_pair_h', pair_h.to(torch.float64), persistent=False)
+    self.register_buffer('_pair_hid', pair_hid, persistent=False)
+    self.register_buffer('_table_ws', torch.cat([torch.cos(wp[:, None] * n_[None]), torch.sin(wp[:, None] * n_[None])], 0).float(),
+                         persistent=False)                                       # [2P, hop]
+    self.register_buffer('_ws_phi', torch.arange(2048, dtype=torch.float32) * (2.0 * math.pi / 2048.0), persistent=False)
+    self.register_buffer('_ws_hs', torch.tensor(hs, dtype=torch.float32), persistent=False)
+    self.register_buffer('_ws_cf', torch.zeros(pair_idx.shape[0]), persistent=False)
+    self._ws_cached: float = -1.0
     # streaming state: the phase at the next frame's start, the last frame's levels, the delay line
     self.register_buffer('_theta', torch.zeros(0, 0, dtype=torch.float64, device='cpu'), persistent=False)
     self.register_buffer('_a_prev', torch.zeros(0, 0, device='cpu'), persistent=False)
@@ -132,6 +151,20 @@ class SineBankSynth(BaseSynth):
     a0 = a.index_select(1, i0l)
     return (a0 + (a.index_select(1, i1l) - a0) * frac) * inside
 
+  def _shape_coefs(self, ws: float) -> torch.Tensor:
+    """The shaped sine's harmonic weights per pair (cached until the knob moves): the sine coefficients of
+    lerp(sin x, tanh(g sin x), ws), g = 20 ws / (1 - ws), for h = 1, 3, .. 9, scaled to the power of a unit sine
+    (sum b_h^2 = 1: the same RMS, so the loudness holds)."""
+    if ws != self._ws_cached:
+      g = (ws / (1.0 - ws + 1.0e-6)) * 20.0
+      x = torch.sin(self._ws_phi)
+      wv = (1.0 - ws) * x + ws * torch.tanh(g * x)
+      b = (wv.view(1, -1) * torch.sin(self._ws_hs.view(-1, 1) * self._ws_phi.view(1, -1))).mean(1) * 2.0
+      b = b / torch.sqrt((b * b).sum() + 1.0e-12)
+      self._ws_cf = b.index_select(0, self._pair_hid)
+      self._ws_cached = ws
+    return self._ws_cf
+
   def forward(self, parameters: torch.Tensor, limit_components: float = 0.0, waveshaping_factor: float = 0.0,
               limit_mode: int = 0, spectral_roll: float = 0.0, spectral_stretch: float = 0.0,
               spectral_warp: float = 0.0, harmonise_amount: float = 0.0, harmonise_notes: int = 0,
@@ -149,10 +182,6 @@ class SineBankSynth(BaseSynth):
     a = self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
     if limit_components > 0.0:
       a = a * limit_mask(a, limit_components, limit_mode)
-    scatter = max(0.0, min(waveshaping_factor, 1.0))
-    if scatter > 0.0:
-      g = torch.randn(a.shape[0], a.shape[1], a.shape[2], 2, device=a.device, dtype=a.dtype) * math.sqrt(0.5 * scatter)
-      a = a * torch.sqrt((math.sqrt(1.0 - scatter) + g[..., 0]) ** 2 + g[..., 1] ** 2)
     B, K, T = a.shape
     hop = self._hop
     two_pi = 2.0 * math.pi
@@ -175,10 +204,21 @@ class SineBankSynth(BaseSynth):
       theta = torch.remainder(phi.view(1, K, 1) + t * inc, two_pi)
       a0 = a                                                                    # the ramp starts on each frame
       a1 = torch.cat([a[:, :, 1:], a[:, :, -1:]], 2)
-    s = torch.sin(theta).to(a.dtype)
-    c = torch.cos(theta).to(a.dtype)
-    y0 = torch.matmul(torch.cat([a0 * s, a0 * c], 1).transpose(1, 2), self._table)   # [B, T, hop]
-    y1 = torch.matmul(torch.cat([a1 * s, a1 * c], 1).transpose(1, 2), self._table)
+    ws = max(0.0, min(waveshaping_factor, 1.0))
+    if ws > 0.0:
+      # the shaped period's harmonics: pair (k, h) plays amplitude a_k b_h at h times oscillator k's phase and frequency
+      cf = self._shape_coefs(ws)
+      th = torch.remainder(theta.index_select(1, self._pair_idx) * self._pair_h.view(1, -1, 1), two_pi)
+      a0 = a0.index_select(1, self._pair_idx) * cf.view(1, -1, 1).to(a.dtype)
+      a1 = a1.index_select(1, self._pair_idx) * cf.view(1, -1, 1).to(a.dtype)
+      table = self._table_ws
+    else:
+      th = theta
+      table = self._table
+    s = torch.sin(th).to(a.dtype)
+    c = torch.cos(th).to(a.dtype)
+    y0 = torch.matmul(torch.cat([a0 * s, a0 * c], 1).transpose(1, 2), table)   # [B, T, hop]
+    y1 = torch.matmul(torch.cat([a1 * s, a1 * c], 1).transpose(1, 2), table)
     y = (y0 + (y1 - y0) * self._ramp).reshape(B, T * hop)
     if not self._streaming:
       self._last_y = y

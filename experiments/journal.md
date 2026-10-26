@@ -1241,3 +1241,27 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   .07 | 0.0 .50 .91 .05 | 14.1 .97 .99 .14 | 12.0 .78 .99 .01. Better everywhere but the deficit of passage 3 (14.1 vs 8.3 dB);
   tonal excess 6.3 / 4.6 / 2.9 / 4.1 vs 7.5 / 5.3 / 5.2 / 5.0 dB. 2 h continuation (05_underground_long) started; watch
   passage 3's partials.
+
+## 2026-10-26 16:50 Fixes asked by the user: Shape on both halves, Smoothing on the latents; all exports redone
+- User: "make the shape knob waveshape the tonal component sines from sinewave to squarewave, like in the previous
+  implementation, maintaining the perceived loudness. Also on the STFT part it barely does anything. The smoothing knob
+  doesn't seem to affect the generated latent trajectories ... Re-export all trained models".
+- SineBankSynth Shape: the old waveshaper (lerp(sin, tanh(g sin), w), g = 20 w / (1 - w), RMS-compensated) played from its
+  Fourier series: odd harmonics 1-9 as (oscillator, harmonic) pairs (4259 pairs, harmonics only below 0.45 fs), one matrix
+  product over all pairs, weights from the shaped period, normalised to the power of a unit sine. The level-scatter I had
+  put there before (narrow noise bands) is gone. Single oscillator at 440 Hz: RMS 0.3538 plain vs 0.3536 at w = 1, third
+  harmonic / fundamental .07 / .17 / .26 / .31 at w .2 / .5 / .8 / 1 (a square: .33). Decode 11% -> 16.6% of real time at
+  buffer 512 while w > 0 (extra 9 MB of tables in the .ts: 30.5 MB).
+- StftSynth Shape: the phase scramble is removed (it was nearly inaudible and up to 1.84x too loud at hits); now a
+  level-compensated saturation of the output (u = y / (3 e), e the block RMS linear between frames, lerp(u, tanh(g u), w), block
+  RMS brought back; stationary noise: ratios 0.992-1.006; hybrid hit test: level 0.98-1.07, peak .64 -> .21, share of
+  energy > 6 kHz .46 -> .56 at w = 1).
+- Through the exports (stream_test, buffer 512): drone level 0.00 / 0.00 / -0.01 / -0.01 dB at Shape 0 / .3 / .6 / 1, centroid
+  516 / 544 / 635 / 775 Hz; percussion level 0.00 / +.11 / +.15 / +.03 dB, centroid 387 / 392 / 457 / 592 Hz.
+- Smoothing: FlowPriorWrapper's one-pole now runs on all D controls. drone export, mean |step| per control (loudness,
+  centroid, z0, z1) at smoothing 0 / .5 / .9 / .95: z0 .459 / .150 / .026 / .013, z1 .345 / .119 / .020 / .010 (loudness
+  .0227 -> .0023).
+- Re-exported drone / percussion / harbour (prior 14.2% + decode 10.4-10.5% at 512, worst 5.7-6.1 ms; 1024 / 2048 fine, all
+  finite); ~/Downloads/plaud_univ_flow/01-03 and plaud_flow_prior_2026-10-26.zip repacked; brief (Markdown, doc) updated.
+  machine_halls / underground (2 h runs going, started on the old code: the change is export-side only, ws = 0 in training)
+  will be exported with the fixes.
