@@ -961,3 +961,11 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   0.3 from the start, 20 min); universal_score.py knows harbour (current model deficit 9.9 / 10.4 / 9.7 / 15.9 dB, 100 ms
   env .92 / .91 / .98 / .98). queue_univ.sh generalised (harbour seed, EXPORT=1 eval_univ.sh per run); after.sh starts it
   when the long runs have scored.
+- 02:21-02:35 three CPU passage evals (all threads) next to the long runs stalled training (5 epochs in 15 min vs 5 per
+  3 min): curve_univ.sh (learning curve of a run's checkpoints) now runs one job at 2 threads, which keeps the 3 min
+  pace. Also: these logs have no Epoch lines (SYNTH_NO_PBAR), time progress from checkpoint mtimes.
+- Long runs so far (to e304 / e234): drone deficit 0.0-1.9 everywhere, 100 ms env p00 swings .92-.95 between
+  checkpoints (p01-p03 .96-.99); percussion passes at every checkpoint (5 ms .96-.97, onsets .51-.62).
+- Streaming decode cost split (eager, buffer 512, 1 thread): oscillators 1.3%, StftSynth 3.7%, decoder 5.5%.
+- After the long runs (after.sh -> queue_cont.sh, which can now also seed: RUN=seed:SRC.ckpt): harbour_stft_univ
+  (seeded) and drone_sampled_stft_univ_env10 (EnvelopeLoss 1.0, from the long run), 20 min side by side.
