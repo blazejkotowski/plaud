@@ -916,3 +916,22 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   release() now starts it with setsid and checks it is alive.
 - 01:08 Short test: queue_univ.sh, drone and percussion seeded at the STFT's own level with the tonal loss, 20 min side
   by side, then passages, split, scores, export + stream test.
+- 01:28 Short test done (20 min, ~36 epochs each; PLANC restarted 01:28 in its own session, alive). Oscillators carry
+  99.9 / 91.4 / 100 / 100% (drone), 74 / 62 / 49 / 53% (percussion). universal_score.py now also prints the 100 ms
+  envelope corr (deficit / 5 ms env / 100 ms env / onset):
+  | drone | p00 | p01 | p02 | p03 |
+  | current model | 8.4 .52 .98 .03 | 3.8 .96 .98 .07 | 9.7 .53 .98 .08 | 3.9 .78 .99 .27 |
+  | univ 20 min | 0.9 .43 .95 .05 | 0.6 .93 .95 .03 | 1.1 .44 .96 .05 | 1.0 .50 .95 .03 |
+  | percussion | | | | |
+  | current model | - .96 1.00 .47 | 8.6 .97 1.00 .55 | - .97 .99 .60 | - .96 .99 .52 |
+  | univ 20 min | - .95 .99 .54 | 0.0 .96 1.00 .56 | - .96 1.00 .55 | - .95 .99 .52 |
+  Export + stream test pass for both (decode 10.5% of real time at 512, finite). Stage 1 status: drone deficit passes;
+  drone 100 ms envelope fails (0.95-0.96 vs 0.98-0.99, criterion within 0.03); percussion 5 ms envelope 0.01 under on
+  every passage, onsets p02 .55 vs .60.
+- Envelope diagnosis (drone, 20 min): checkpoints at 5 / 11 / 20 min give 100 ms corr .90-.96 / .94-.97 / .95-.96, a
+  plateau. Re-rendering the same levels with 4 oscillator phase seeds: corr .94-.97, 1 s-detrended wobble 0.6-1.7 dB
+  as the original's, so not beating. No lag (best lag 0-40 ms), level slope 0.88-1.12, range as the original's: the
+  level trajectory is simply less tightly tracked. Nothing in the loss looks at 20-100 ms band envelopes directly.
+- 01:41 queue_cont.sh (continue_from.py: the 20 min checkpoints, timer reset): EnvelopeLoss (20 / 100 ms band
+  envelopes, the criterion's own scale) added to LogSCLoss: drone 0.1 (_env) and 0.3 (_env3), percussion 0.1 (_env);
+  20 min side by side. Page v18: the 20 min trained models replace the fitted proof (level-matched +0.6 to +1.8 dB).

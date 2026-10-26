@@ -32,9 +32,9 @@ SETS = {
 }
 
 
-def env(x):
-  n = len(x) // 240 * 240
-  return 10 * np.log10((x[:n] ** 2).reshape(-1, 240).mean(1) + 1e-12)
+def env(x, w=240):
+  n = len(x) // w * w
+  return 10 * np.log10((x[:n] ** 2).reshape(-1, w).mean(1) + 1e-12)
 
 
 def mono(p):
@@ -54,12 +54,12 @@ def main():
       else:
         del SETS[st]
   for name, (orig, clips) in SETS.items():
-    print(f"== {name}: deficit dB | envelope corr | onset corr, per passage p00-p03")
+    print(f"== {name}: deficit dB | 5 ms envelope corr | 100 ms envelope corr | onset corr, per passage p00-p03")
     for label, pat in clips:
       row = []
       for p in ["p00", "p01", "p02", "p03"]:
         if not os.path.exists(pat.format(p)):
-          row.append("      -        "); continue
+          row.append("      -             "); continue
         lf.ORIG = orig
         f, Po = lf.spectrum(orig.format(p))
         _, Pr = lf.spectrum(pat.format(p))
@@ -69,7 +69,11 @@ def main():
         n = min(len(eo), len(ey))
         c = np.corrcoef(eo[:n], ey[:n])[0, 1]
         o = np.corrcoef(np.maximum(np.diff(eo[:n]), 0), np.maximum(np.diff(ey[:n]), 0))[0, 1]
-        row.append(f"{d:5.1f} {c:4.2f} {o:4.2f}")
+        x0, y0 = mono(orig.format(p)), mono(pat.format(p))
+        e1, e2 = env(x0, 4800), env(y0, 4800)
+        m = min(len(e1), len(e2))
+        c100 = np.corrcoef(e1[:m], e2[:m])[0, 1]
+        row.append(f"{d:5.1f} {c:4.2f} {c100:4.2f} {o:4.2f}")
       print(f"  {label:16s} " + " | ".join(row))
 
 
