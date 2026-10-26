@@ -1139,3 +1139,14 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
 - FlowPrior prefix_cond: the field gets [x_t, known * mask, mask]; training draws a prefix of T/8..7T/8 frames for 75% of
   windows (given exactly in x_t) and puts the loss on the other frames only. Wrapper and sample() feed the past that way.
   Smoke: streams, 11.7% of real time at 12 steps. Short tests drone_pc / percussion_pc (64 ch, lr 1e-4, 20 min).
+- 11:18 drone_pc / percussion_pc (prefix-conditioned, 64 ch, 20 min): seams streamed 3.7 / 3.4 (drone) - no better than
+  the clamp alone - and the drone's controls too smooth (step -1.1..-1.7 log2, loudness mean -0.68 std). Not the fix.
+  Seam metric sanity: real controls and one-shot generations ~1.0 at any hop; offline 512/256 windows 2.2-3.0: the
+  chunking, not the wrapper.
+- Overlap crossfade (render.py --xfade L; FlowPriorWrapper xfade, default 16): each chunk also regenerates the last L
+  frames of the previous one (held back, unplayed; the clamp covers context - L) and the two are crossfaded linearly.
+  drone_c64 offline 384/256, 24 steps, seam ratio L 0 / 8 / 16 / 32: 3.4 / 1.4 / 1.18 / 1.12 (loudness), steps across
+  the joining region vs elsewhere 2.5 / 1.25 / 1.02 / 0.9 (latents 0.8: two independent fast textures averaged).
+  Streamed (wrapper, 64 ch, 24 steps, buffer 512): seams drone 1.30 / 1.13 / 0.91 / 1.00, percussion 1.09 / 1.03 / 1.02 /
+  1.02; 13.9% of real time; stats as before (percussion std -0.11..-0.29 log2, onsets 8.0/s vs 9.2, spread 8.9 vs 10.6
+  dB). Page v26: streamed passages added to the flow section.

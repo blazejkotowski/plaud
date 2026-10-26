@@ -30,6 +30,7 @@ def main():
   ap.add_argument("--buffer", type=int, default=512); ap.add_argument("--steps", type=int, default=12)
   ap.add_argument("--hop", type=int, default=128); ap.add_argument("--context", type=int, default=256)
   ap.add_argument("--temperature", type=float, default=1.0); ap.add_argument("--cfg", type=float, default=1.0)
+  ap.add_argument("--xfade", type=int, default=16)
   a = ap.parse_args()
   torch.set_num_threads(1)
   ck = torch.load(a.flow, weights_only=False, map_location="cpu")
@@ -44,7 +45,7 @@ def main():
     S = torch.cat([flow.encode_style(va.batch(64, g)) for _ in range(4)])
   lo, hi = torch.quantile(S, 0.05, 0), torch.quantile(S, 0.95, 0)
   w = FlowPriorWrapper(flow, ck["mean"], ck["std"], lo, hi, int(ck["n_features"]), hop=a.hop, context=a.context,
-                       steps=a.steps)
+                       steps=a.steps, xfade=a.xfade)
   w = torch.jit.script(w)
   cfg = OmegaConf.load(ck["config"])
   fs, rf = int(cfg.audio.fs), int(cfg.model.resampling_factor)

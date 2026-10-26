@@ -32,6 +32,8 @@ def main():
   ap.add_argument("--temperature", type=float, default=1.0)
   ap.add_argument("--window", type=int, default=0, help="frames per generation window (default: training seq_len)")
   ap.add_argument("--context", type=int, default=0, help="clamped prefix frames (default: window / 2)")
+  ap.add_argument("--xfade", type=int, default=0, help="frames each chunk regenerates of the previous one (unclamped), "
+                  "crossfaded linearly: the seam fix")
   ap.add_argument("--real", action="store_true"); ap.add_argument("--seed", type=int, default=0)
   a = ap.parse_args()
   dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -59,9 +61,14 @@ def main():
     else:
       s = flow.encode_style(ref)
       x = flow.sample(s, W, steps=a.steps, cfg=a.cfg, temperature=a.temperature)
+      L = a.xfade
+      r = torch.linspace(0, 1, L + 2, device=dev)[1:-1] if L > 0 else None
       while x.shape[-1] < T:
-        y = flow.sample(s, W, steps=a.steps, cfg=a.cfg, temperature=a.temperature, prefix=x[..., -C:])
-        x = torch.cat([x, y[..., C:]], -1)
+        y = flow.sample(s, W, steps=a.steps, cfg=a.cfg, temperature=a.temperature, prefix=x[..., -C:x.shape[-1] - L])
+        if L > 0:
+          x = torch.cat([x[..., :-L], (1 - r) * x[..., -L:] + r * y[..., C - L:C], y[..., C:]], -1)
+        else:
+          x = torch.cat([x, y[..., C:]], -1)
       x = x[..., :T]
     ctl = (x[0].t() * std + mean)                                                # [T, D]
     with torch.no_grad():

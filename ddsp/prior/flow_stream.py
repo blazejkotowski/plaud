@@ -1,7 +1,9 @@
 """Streaming wrapper for the flow prior (flow_prior.py): nn~'s "prior" method, the PriorDiscreteWrapper's inlet layout.
 
-The flow generates chunks of `hop` new control frames, each a window of `context + hop` frames whose first `context`
-frames are clamped to the trajectory already played (FlowPrior.sample's prefix: no seams). The ODE is PIPELINED: while
+The flow generates chunks of `hop` new control frames, each a window of `context + hop` frames whose first
+`context - xfade` frames are clamped to the trajectory so far (FlowPrior.sample's prefix); the window also regenerates
+the last `xfade` frames, held back unplayed, and the two are crossfaded: the clamp alone left seams in the features
+(steps 3-4x the inside ones at chunk starts; with a 16-frame crossfade ~1). The ODE is PIPELINED: while
 one finished chunk plays out, the next is integrated a few Euler steps per call (as many as keep it ahead of the
 playhead), so no single call costs a whole ODE; latency is one chunk. The first chunk is integrated at reset (once).
 
@@ -21,13 +23,15 @@ from ddsp.prior.flow_prior import FlowPrior
 class FlowPriorWrapper(torch.nn.Module):
   def __init__(self, flow: FlowPrior, mean: torch.Tensor, std: torch.Tensor, style_lo: torch.Tensor,
                style_hi: torch.Tensor, n_features: int, hop: int = 128, context: int = 256, steps: int = 12,
-               lfo_inputs: int = 4):
+               lfo_inputs: int = 4, xfade: int = 16):
     super().__init__()
     self.flow = flow
     self.D = int(flow.dim)
     self.hop = int(hop)
     self.context = int(context)
     self.steps = int(steps)
+    self.xfade = int(xfade)
+    self.register_buffer("ramp", torch.linspace(0.0, 1.0, self.xfade + 2)[1:-1].view(1, 1, -1))
     self.n_features = int(n_features)
     self.lfo_in_dim = int(lfo_inputs)
     self.prior_in_channels = self.lfo_in_dim + 2 + 1 + 1 + 1 + 1
@@ -36,7 +40,8 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("style_lo", style_lo.reshape(1, -1).float())
     self.register_buffer("style_hi", style_hi.reshape(1, -1).float())
     W = self.context + self.hop
-    # the trajectory played so far (standardised, last `context` frames) and whether it exists yet
+    # the trajectory so far (standardised, last `context` frames, of which the last `xfade` are held back: the next
+    # chunk regenerates them and the two are crossfaded) and whether it exists yet
     self.register_buffer("past", torch.zeros(1, self.D, self.context))
     self.register_buffer("has_past", torch.zeros(1))
     # the chunk being integrated: its noise, its state, its step index, its conditioning
@@ -80,17 +85,17 @@ class FlowPriorWrapper(torch.nn.Module):
     S = self.steps
     i = int(self.k[0])
     t = float(i) / float(S)
-    P = self.context
+    P = self.context - self.xfade                                               # clamped frames
     x = self.x
     known = torch.zeros_like(x)
     mask = torch.zeros_like(x[:, :1])
     if float(self.work_prefix[0]) > 0.5:
       if self.flow.prefix_cond:
-        x = torch.cat([self.past, x[..., P:]], -1)
-        known = torch.cat([self.past, torch.zeros_like(x[..., P:])], -1)
+        x = torch.cat([self.past[..., :P], x[..., P:]], -1)
+        known = torch.cat([self.past[..., :P], torch.zeros_like(x[..., P:])], -1)
         mask = torch.cat([torch.ones_like(x[:, :1, :P]), torch.zeros_like(x[:, :1, P:])], -1)
       else:
-        x = torch.cat([(1.0 - t) * self.x0[..., :P] + t * self.past, x[..., P:]], -1)
+        x = torch.cat([(1.0 - t) * self.x0[..., :P] + t * self.past[..., :P], x[..., P:]], -1)
     tt = torch.full((1,), t, device=x.device)
     v = self.flow(x, tt, self.sc, known, mask)
     g = float(self.cfg[0])
@@ -101,17 +106,20 @@ class FlowPriorWrapper(torch.nn.Module):
     self.k = self.k + 1.0
 
   def _finish_chunk(self):
-    P = self.context
+    C = self.context
+    L = self.xfade
     x = self.x
-    if float(self.work_prefix[0]) > 0.5:
-      new = x[..., P:]
-      traj = torch.cat([self.past, new], -1)
+    if float(self.has_past[0]) > 0.5:
+      # the held-back frames crossfaded into their regeneration (on a reseed too: a fresh phrase, joined), then the
+      # chunk's new frames but its last L, held back in turn
+      held = self.past[..., C - L:]
+      joined = held + (x[..., C - L:C] - held) * self.ramp
+      traj = torch.cat([self.past[..., :C - L], joined, x[..., C:]], -1)
+      self.ready = torch.cat([self.ready, joined, x[..., C:x.shape[-1] - L]], -1)
     else:
-      # a fresh phrase: the whole window is new; play its last `hop` frames after its first `context`
-      new = x[..., P:]
       traj = x
-    self.ready = torch.cat([self.ready, new], -1)
-    self.past = traj[..., -P:]
+      self.ready = torch.cat([self.ready, x[..., C:x.shape[-1] - L]], -1)
+    self.past = traj[..., -C:]
     self.has_past = torch.ones(1, device=x.device)
 
   @torch.jit.export
