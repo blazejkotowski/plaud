@@ -1,0 +1,14 @@
+==============================================================================
+Training report — 20261026_152407
+configs dir : /home/btadeusz/code/plaud/configs/factory_univ
+==============================================================================
+
+[04_machine_halls_long]
+  synth       ok                         val_loss=1.9450
+  compressor  (within prior stage)       no metrics found
+  prior       (not requested)            no metrics found
+  postnet     (not requested)            no metrics found
+  export      (not requested)            no .ts found
+
+Notes: prior 'val_acc' is teacher-forced next-token accuracy on held-out windows;
+losses are best (min) over the run, perplexity/accuracy are best (max).

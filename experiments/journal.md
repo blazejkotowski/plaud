@@ -1274,3 +1274,9 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   unchanged (1.0-1.15). 10-s segment statistics show no slow settling at all in 90 s (the context is 1.4 s), so on this
   flow the knob mostly restores the lost motion. Re-exported drone / percussion / harbour (prior 14.3% + decode 10.5-10.8%
   at 512, worst 5.7-5.8 ms, finite), zips and brief (Markdown, doc) updated.
+- 17:24 / 17:47 machine_halls_long and underground_long finished (2 h each, PLANC restarted 17:24); the GPU then sat idle until
+  18:50 (I was on the Shape / Smoothing / Repetition fixes) - noted. 18:50 contact_structure + drone_ambient short tests started.
+- 19:00 machine_halls_long vs the factory model (deficit / 5 ms / 100 ms / onset), e224: 1.9 .68 .96 .08 | 0.9 .49 .79 .19 | 1.1 .24
+  .69 .05 | 3.9 .79 .97 .26 (factory 8.5 .69 .97 .06 | 13.1 .29 .65 .03 | 14.6 .22 .53 .04 | 9.8 .73 .95 .15); unchanged since e124.
+  Tonal excess 3.7 / 2.4 / 1.4 / 2.1 vs 5.5 / 4.4 / 5.8 / 3.5 dB. Picked e224; flow prior started (flow.sh, NO_HOLD: the two
+  short tests hold PLANC).
