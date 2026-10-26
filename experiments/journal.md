@@ -1004,3 +1004,5 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   (fails the criterion): drone stays at the long run's e449.
 - 05:28 harbour_stft_univ_long (1 h from _env5) and percussion_stft_univ_env5 (5 ms term, 20 min from e394).
   queue_cont.sh takes RUN=ckpt:PATH for an exact checkpoint.
+- 05:50 percussion_stft_univ_env5 (5 ms term, 20 min from e394): - .97 1.00 .59 | 0.0 .97 1.00 .54 | - .97 1.00 .57 |
+  - .96 1.00 .55, tonal excess unchanged: no gain (p02 onsets .60 -> .57); percussion stays at e394.
