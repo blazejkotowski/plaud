@@ -969,3 +969,15 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - Streaming decode cost split (eager, buffer 512, 1 thread): oscillators 1.3%, StftSynth 3.7%, decoder 5.5%.
 - After the long runs (after.sh -> queue_cont.sh, which can now also seed: RUN=seed:SRC.ckpt): harbour_stft_univ
   (seeded) and drone_sampled_stft_univ_env10 (EnvelopeLoss 1.0, from the long run), 20 min side by side.
+- 04:12 Long runs done (2 h, to e456 / e396); every 5th-epoch checkpoint scored (curve_univ.sh). Last checkpoints:
+  drone 0.9 .43 .95 .07 | 0.3 .96 .99 .01 | 1.2 .41 .98 .04 | 0.0 .53 .98 .06 (passes); percussion
+  - .97 1.00 .60 | 0.0 .97 1.00 .55 | - .97 1.00 .59 | - .96 1.00 .55 (p02 onsets .59 vs .60, misses by .01).
+  The checkpoint-to-checkpoint spread (drone p00 100 ms .93-.96, percussion onsets +-.03) is as large as the margins.
+- Stage 1 picks (every measured criterion passes):
+  | drone e449 | 1.2 .43 .96 .06 | 0.4 .96 .99 .01 | 2.0 .44 .98 .05 | 0.0 .53 .98 .06 |  (model .98 .98 .98 .99 at 100 ms)
+  | percussion e394 | - .97 1.00 .59 | 0.0 .97 1.00 .56 | - .97 1.00 .60 | - .96 .99 .54 |  (model 5 ms .96 .97 .97 .96, onsets .47 .55 .60 .52)
+  Exports (cli.export --no_prior, experiments/stft/results/*_univ_long/*_e449.ts / _e394.ts) stream like nn~: decode
+  12.7-12.9% / 8.0-8.2% / 5.8-5.9% / 4.7-4.9% of real time at 512-4096 (1 thread, with two trainings running), finite.
+  Tonal excess: percussion e394 0.6 / 0.4 / 0.3 / 0.3 dB (model 0.6 / 0.4 / 1.5 / 1.6), drone e449 2.1 / 1.2 / 0.9 /
+  0.8 (model 2.8 / 0.9 / 2.7 / 0.8). Page v20: these two checkpoints, level-matched. Ear pending.
+- 04:13 Stage 2 started: harbour_stft_univ (seeded) and drone_sampled_stft_univ_env10 (EnvelopeLoss 1.0), 20 min.
