@@ -1038,3 +1038,8 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   .98 .13 (passes the Stage 1 numbers; fine envelope p00 .35 vs the seeded e449's .43, p03 .57 vs .53); percussion
   e119 - .97 1.00 .62 | 0.0 .97 1.00 .58 | - .97 .99 .62 | - .96 1.00 .56: onsets above the seeded e394 on every
   passage. The recipe does not need a trained StftSynth model.
+- 09:30 User on the page (v22): "I think it sounds great tbh. Let's commit it." (everything is on experimental.)
+  Bends, streamed like nn~ (buffer 2048, 1 thread) on the three exports (drone e449 / percussion e394 / harbour e349),
+  all finite; spectral centroid ratio vs no bend: stretch +1 oct 1.94 / 1.84 / 1.41, -1 oct 0.49 / 0.47 / 0.56; warp +1
+  0.20 / 2.15 / 0.43 (-6 / -10 / -2.5 dB; percussion goes up while the formula moves content down: open); roll 0.1
+  moves up; limit 0.9 thins at level; waveshaping 0.5 no level / centroid change (only the STFT part's coherence).
