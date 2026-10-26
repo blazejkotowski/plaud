@@ -1288,3 +1288,9 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
 - 20:05 (status check) contact_structure / drone_ambient short tests ended 19:13 (PLANC restarted), machine_halls / underground flow
   priors done; the GPU idle until 20:06 (I had not queued the next runs: noted). Started: contact_structure_long, drone_ambient_long
   (continuations of the short tests, 2 h) and the jukebox_jazz short test (20 min), side by side, PLANC held.
+- 20:25 machine_halls and underground exported (stereo; buffer 512 prior 14.4-14.5% + decode 13.4-13.5%, worst 6.2-7.8 ms, finite at
+  1024 / 2048; measured with 3 trainings running) and zipped: ~/Downloads/plaud_univ_flow/04_machine_halls.zip, 05_underground.zip.
+  Flow checks (16 streamed passages): machine_halls onsets 5.3/s (real 5.8), seams 1.0, loudness spread 2.6 vs 5.9 dB;
+  underground onsets 4.8/s (4.9), seams 1.0-1.07. Stereo decode costs ~13.5% (mono ~10.5%): prior + decode ~28% at 512, a bit over the
+  goal's ~25% (noted in the READMEs). contact_structure_long / drone_ambient_long run from scratch (continue_from failed on the paths,
+  the short tests had only reached e14: CPU scoring and flow trainings next to them slowed them).
