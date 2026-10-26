@@ -1034,3 +1034,7 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   (experiments/stft/results/machine_halls_factory/last; deficit 10.1 / 13.5 / 16.3 / 10.7 dB, 100 ms env .97 / .65 /
   .53 / .95). machine_halls_stft_univ_scratch (final recipe from scratch, EnvelopeLoss 0.3, 20 min) queued after the
   from-scratch long runs (after.sh -> queue_new.sh).
+- 08:40 From-scratch 2 h runs, at ~55-60 min: drone e109 1.9 .35 .95 -.02 | 0.3 .96 .99 .04 | 2.5 .38 .96 .04 | 0.3 .57
+  .98 .13 (passes the Stage 1 numbers; fine envelope p00 .35 vs the seeded e449's .43, p03 .57 vs .53); percussion
+  e119 - .97 1.00 .62 | 0.0 .97 1.00 .58 | - .97 .99 .62 | - .96 1.00 .56: onsets above the seeded e394 on every
+  passage. The recipe does not need a trained StftSynth model.
