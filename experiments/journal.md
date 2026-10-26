@@ -1285,3 +1285,6 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   8.3 dB; 14.1 at the short test); tonal excess 6.8 / 3.7 / 0.3 / 3.2 vs 7.5 / 5.3 / 5.2 / 5.0. Picked e209, flow prior started
   (known issue for the README). Status table given to the user: 01-03 zipped; 04 flow training; 05 flow starting; 06, 07 short
   tests; 08 not started.
+- 20:05 (status check) contact_structure / drone_ambient short tests ended 19:13 (PLANC restarted), machine_halls / underground flow
+  priors done; the GPU idle until 20:06 (I had not queued the next runs: noted). Started: contact_structure_long, drone_ambient_long
+  (continuations of the short tests, 2 h) and the jukebox_jazz short test (20 min), side by side, PLANC held.
