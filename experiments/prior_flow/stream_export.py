@@ -12,7 +12,7 @@ import torch
 
 ap = argparse.ArgumentParser()
 ap.add_argument("model"); ap.add_argument("out")
-ap.add_argument("--x", type=float, default=0.0); ap.add_argument("--y", type=float, default=0.0)
+ap.add_argument("--x", type=float, default=0.5); ap.add_argument("--y", type=float, default=0.5)
 ap.add_argument("--temperature", type=float, default=1.0); ap.add_argument("--seconds", type=float, default=16)
 ap.add_argument("--fs", type=int, default=48000); ap.add_argument("--rf", type=int, default=256)
 a = ap.parse_args()
@@ -27,7 +27,7 @@ for buf in (512, 1024, 2048):
   with torch.no_grad():
     for i in range(n_calls):
       if i == n_calls // 2:
-        ctl[0, 4] = -a.x if a.x else 0.8; ctl[0, 5] = -a.y if a.y else -0.8              # move the pad halfway
+        ctl[0, 4] = 0.9; ctl[0, 5] = 0.1                                          # move the pad to a corner halfway
       t0 = time.perf_counter(); z = m.prior(ctl); t1 = time.perf_counter(); y = m.decode(z); t2 = time.perf_counter()
       if i > 2:
         tp += t1 - t0; td += t2 - t1; worst = max(worst, t2 - t0)

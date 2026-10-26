@@ -63,7 +63,7 @@ def main():
   times = []
   torch.manual_seed(0)
   for i in range(a.n):
-    xy = (S[torch.randint(0, len(S), (1,))] - lo) / (hi - lo) * 2 - 1                # a real window's style on the pad
+    xy = (S[torch.randint(0, len(S), (1,))] - lo) / (hi - lo)                       # a real window's style on the [0, 1] pad
     ctl = torch.zeros(1, w.prior_in_channels, per_call)
     L = w.lfo_in_dim
     ctl[0, L:L + 2] = xy.view(2, 1); ctl[0, L + 2] = a.temperature; ctl[0, L + 3] = a.cfg

@@ -8,7 +8,7 @@ one finished chunk plays out, the next is integrated a few Euler steps per call 
 playhead), so no single call costs a whole ODE; latency is one chunk. The first chunk is integrated at reset (once).
 
 Inlets (x: [1, C, n], one value per control frame): LFO 1..lfo_in_dim (inert: the flow has no LFO conditioning; kept
-for a stable layout), Style X, Style Y (in [-1, 1], mapped onto the range of the training windows' styles), Temperature
+for a stable layout), Style X, Style Y (in [0, 1] as the discrete prior's pad, mapped onto the 5-95% range of training windows' styles), Temperature
 (the scale of the starting noise; 0 -> 1), Style CFG (1 = off), Smoothing (one-pole low-pass on the output features,
 0 = off .. 0.95), Reseed Trigger (rising edge > 0.5: the next chunk starts without the past, a fresh phrase). Every
 control is read at the start of a chunk. Output: [1, D, n] de-standardised controls, what decode() takes.
@@ -59,7 +59,7 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("reseed_pending", torch.zeros(1))
 
   def _style(self, xy: torch.Tensor) -> torch.Tensor:
-    u = (torch.clamp(xy, -1.0, 1.0) + 1.0) * 0.5                                 # [B, 2] in [0, 1]
+    u = torch.clamp(xy, 0.0, 1.0)                                               # [B, 2], the discrete prior's [0, 1] pad
     s = self.style_lo + u * (self.style_hi - self.style_lo)
     return self.flow.style_cond(s)
 

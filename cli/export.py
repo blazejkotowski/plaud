@@ -1627,6 +1627,15 @@ if __name__ == '__main__':
       except Exception as e:
         print(f"terrain render skipped: {e}")
 
+    if getattr(config, 'emit_terrain', True) and config.flow_prior:
+      try:
+        from cli.terrain import render_flow_terrain
+        base = os.path.splitext(config.output_path)[0]
+        render_flow_terrain(config.flow_prior, steps=config.flow_steps, json_path=base + '.json',
+                            png_path=base + '_terrain.png', device='cuda' if torch.cuda.is_available() else 'cpu')
+      except Exception as e:
+        print(f"flow terrain render skipped: {e}")
+
     # Feature statistics for analysing new audio (written after the terrain, which rewrites the JSON).
     if getattr(config, 'control_stats', True) and config.config is not None:
       try:

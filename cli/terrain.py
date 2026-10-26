@@ -428,3 +428,75 @@ def render_terrain(prior, compressor, ddsp, wrapper, feature_dim: int, latent_si
     if png_path:
         save_terrain_png(terrain, png_path, feature_names=names)
     return terrain
+
+
+def render_flow_terrain(flow_ckpt: str, *, cfg: float = 1.0, temperature: float = 1.0, seed: int = 0,
+                        seconds: float = 8.0, resolution: int = 128, sample_grid: int = 12, steps: int = 24,
+                        features: Optional[List[str]] = None, json_path: Optional[str] = None,
+                        png_path: Optional[str] = None, device: str = "cpu") -> dict:
+    """The same terrain for a flow-prior model (ddsp/prior/flow_stream.py). Its pad is a continuous 2-D style space:
+    pad (x, y) in [0, 1]^2 -> style lo + (x, y) * (hi - lo), as FlowPriorWrapper maps it. Each of sample_grid^2 pad
+    points is generated (one window of `seconds`, `steps` Euler steps, fixed seed), decoded through the model's synth
+    and measured like the discrete terrain. The "styles" are the training files: each file's mean window style on the
+    pad, the places real material sits; elevation peaks there."""
+    from omegaconf import OmegaConf
+    from ddsp import DDSP
+    from ddsp.interfaces import build_control_space
+    from ddsp.prior.flow_stream import build_wrapper
+    from experiments.prior_flow.train_flow import Windows
+    import librosa
+
+    w = build_wrapper(flow_ckpt, steps=steps)
+    flow = w.flow.to(device).eval()
+    lo, hi = w.style_lo.to(device), w.style_hi.to(device)
+    mean, std = w.mean.to(device), w.std.to(device)
+    nf = int(w.n_features)
+    ck = torch.load(flow_ckpt, weights_only=False, map_location="cpu")
+    c = torch.load(ck["args"]["cache"], weights_only=False)
+    cfg_m = OmegaConf.load(ck["config"])
+    ddsp = DDSP.load_from_checkpoint(ck["ckpt"], control_space=build_control_space(cfg_m.model.control_space),
+                                     map_location=device, weights_only=False, device=device).to(device).eval()
+    fs = int(ddsp.fs)
+    T = int(round(seconds * fs / float(ddsp.resampling_factor)))
+    # styles: per training file, the mean style of its windows, on the pad
+    seq = int(ck["args"]["seq_len"])
+    nodes = []
+    with torch.no_grad():
+      for tr in c["trajs"]:
+        x = ((tr - c["mean"]) / c["std"]).t().contiguous()
+        if x.shape[1] < seq:
+          continue
+        starts = torch.linspace(0, x.shape[1] - seq, min(16, max(1, x.shape[1] // seq))).long()
+        win = torch.stack([x[:, s:s + seq] for s in starts]).to(device)
+        nodes.append(((flow.encode_style(win).mean(0) - lo[0]) / (hi[0] - lo[0])).clamp(0, 1).cpu().numpy())
+    pad_xy = np.stack(nodes).astype(np.float64)
+    d = np.sqrt(((pad_xy[:, None] - pad_xy[None]) ** 2).sum(-1)); np.fill_diagonal(d, np.inf)
+    temp = float(max(1e-4, 0.5 * np.median(d.min(1)) ** 2))
+    names = [f for f in (features or FEATURE_ORDER) if f in FEATURE_ORDER]
+    N = int(sample_grid)
+    axis = np.linspace(0.0, 1.0, N)
+    coarse = {n: np.zeros((N, N)) for n in names}
+    print(f"rendering flow terrain: {len(nodes)} file styles, grid {N}x{N}, {seconds} s, {steps} steps, device={device}")
+    for i in range(N):
+      for j in range(N):
+        u = torch.tensor([[axis[j], axis[i]]], dtype=torch.float32, device=device)
+        torch.manual_seed(int(seed) + i * N + j)
+        with torch.no_grad():
+          z = flow.sample(lo + u * (hi - lo), T, steps=steps, cfg=cfg, temperature=temperature)   # [1, D, T]
+          ctl = (z * std + mean)[0].t()
+          audio = ddsp._synthesize(ddsp.decoder(ctl[None, :, :nf], ctl[None, :, nf:]))
+        y = audio.reshape(-1, audio.shape[-1]).mean(0).cpu().float().numpy()
+        mx = float(np.abs(y).max()); y = y / mx if mx > 1e-8 else y
+        y = librosa.resample(y, orig_sr=fs, target_sr=FEATURE_SR)[: int(seconds * FEATURE_SR)]
+        f = _audio_features(y, FEATURE_SR, seconds)
+        for n in names:
+          coarse[n][i, j] = f[n]
+    terrain = {"resolution": int(resolution), "features": {n: _upsample_norm(coarse[n], resolution) for n in names},
+               "elevation": _elevation_grid(pad_xy, temp, resolution), "pad_xy": pad_xy}
+    generation = {"cfg": float(cfg), "temperature": float(temperature), "seed": int(seed), "seconds": float(seconds),
+                  "pad": "style", "prior": "flow", "sample_grid": N, "steps": int(steps)}
+    if json_path:
+      write_terrain_json(terrain, json_path, axis_labels=("Style X", "Style Y"), feature_names=names, generation=generation)
+    if png_path:
+      save_terrain_png(terrain, png_path, feature_names=names)
+    return terrain

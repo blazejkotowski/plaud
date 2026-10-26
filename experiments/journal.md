@@ -1186,3 +1186,12 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   generated .37-.48 of their variance vs .49-.65 real, every set.
 - Re-exported drone / percussion / harbour _flow.ts with the new pad range: buffer 512 prior 14.0-14.1% + decode
   10.0-10.2%, worst call 5.6-6.1 ms, finite; zip in ~/Downloads updated.
+- Pad range fix: the discrete prior's Style X/Y inlets are [0, 1] (style_xy in [0,1]^2, cli/export.py _style_vec); the
+  flow wrapper took [-1, 1], so a device built for the discrete pad would only have reached centre-to-corner. Now
+  [0, 1] -> style lo + (x, y) * (hi - lo). stream_flow.py / stream_export.py and the brief follow.
+- Flow terrain (cli/terrain.py render_flow_terrain, called by cli.export --flow_prior unless --no_emit_terrain): the
+  discrete terrain's JSON keys and PNG; 12x12 pad points generated (8 s, 24 steps, seed per cell), decoded and measured
+  with the same six features; "styles" = each training file's mean window style on the pad (34 / 38 / 23), elevation
+  peaks there; generation.prior = "flow" marks flow models. Percussion map: noisiness and percussiveness rise toward
+  the lower left where most files sit; loudness / onset grids patchier (one render per cell). Re-exported the three
+  (prior 14.0-14.1% + decode 10.1% at 512, worst 5.7 ms, finite); zip and brief (Markdown + doc) updated.
