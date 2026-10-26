@@ -1006,3 +1006,10 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   queue_cont.sh takes RUN=ckpt:PATH for an exact checkpoint.
 - 05:50 percussion_stft_univ_env5 (5 ms term, 20 min from e394): - .97 1.00 .59 | 0.0 .97 1.00 .54 | - .97 1.00 .57 |
   - .96 1.00 .55, tonal excess unchanged: no gain (p02 onsets .60 -> .57); percussion stays at e394.
+- 06:30 harbour_stft_univ_long (1 h, 5 ms term), every checkpoint scored: a plateau; 5 ms p02 .69-.72 vs the model's
+  .80, the gap in the loud 200-1000 Hz band (band-passed 5 ms env corr .69 vs .77; 1-4 kHz .76 vs .80, 4-16 kHz .74
+  vs .71). Pick e349: 0.0 .67 .93 .15 | 3.2 .49 .91 .15 | 2.2 .72 .97 .09 | 0.4 .70 .99 .09 (model 9.9 .64 .92 .21 |
+  10.4 .46 .91 .08 | 9.7 .80 .98 .14 | 15.9 .69 .98 .08); tonal excess 3.5 / 3.4 / 3.5 / 2.5 vs 5.8 / 4.6 / 5.1 / 6.7;
+  exports and streams (decode 10.7% at 512, finite). Page v21: current-model clips re-encoded level-matched (they
+  weren't: +0.2 to +1.2 dB); v22: harbour section (original / current model / universal e349).
+- 06:32 harbour_stft_univ_env5w1 (EnvelopeLoss 1.0 at 5 / 20 / 100 ms), 20 min from the long run.
