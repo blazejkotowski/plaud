@@ -935,3 +935,21 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
 - 01:41 queue_cont.sh (continue_from.py: the 20 min checkpoints, timer reset): EnvelopeLoss (20 / 100 ms band
   envelopes, the criterion's own scale) added to LogSCLoss: drone 0.1 (_env) and 0.3 (_env3), percussion 0.1 (_env);
   20 min side by side. Page v18: the 20 min trained models replace the fitted proof (level-matched +0.6 to +1.8 dB).
+- 02:05 EnvelopeLoss continuations (20 min each; deficit / 5 ms / 100 ms / onset):
+  | drone | p00 | p01 | p02 | p03 |
+  | current model | 8.4 .52 .98 .03 | 3.8 .96 .98 .07 | 9.7 .53 .98 .08 | 3.9 .78 .99 .27 |
+  | _env (0.1) | 1.1 .42 .92 .06 | 0.7 .94 .96 .01 | 0.8 .45 .98 .05 | 0.0 .47 .97 .03 |
+  | _env3 (0.3) | 0.9 .43 .96 .05 | 0.8 .96 .98 .02 | 1.0 .48 .98 .06 | 0.0 .45 .97 .01 |
+  | percussion | | | | |
+  | current model | - .96 1.00 .47 | 8.6 .97 1.00 .55 | - .97 .99 .60 | - .96 .99 .52 |
+  | _env (0.1) | - .97 1.00 .62 | 0.0 .97 1.00 .55 | - .97 1.00 .60 | - .96 .99 .55 |
+  Both pass the Stage 1 numbers: drone _env3 (100 ms within 0.02), percussion _env (5 ms env and onsets >= the model
+  on every passage). Oscillators: drone 84-100%, percussion 70-95%. The drone's 5 ms envelope corr (.43-.48 on
+  p00 / p02 / p03 vs the model's .52 / .53 / .78) is not a criterion but stays open.
+- experiments/tonal/tonal_excess.py (new; not yet checked by ear): render peaks above the original's level within
+  +-10 cents, 8192-point frames, energy-weighted dB, all frames / quiet frames (tails). Percussion: model 0.6 / 0.4 /
+  1.5 / 1.6, univ 20 min 0.7 / 0.2 / 0.3 / 0.6, _env 0.5 / 0.7 / 0.4 / 0.3 (tails 0.4-1.4 vs the model's 0.7-2.2):
+  no added ringing by this measure. Drone _env3 2.6 / 1.3 / 1.1 / 1.0 vs the model's 2.8 / 0.9 / 2.7 / 0.8.
+- 02:11 Long runs (queue_cont.sh): drone_sampled_stft_univ_long (from _env3, EnvelopeLoss 0.3) and
+  percussion_stft_univ_long (from _env, 0.1), 2 h side by side, checkpoints every 5 epochs. Page v19: the passing
+  short-test models.
