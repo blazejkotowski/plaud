@@ -1106,3 +1106,9 @@ LatentCompressor + AR-token chain.
   much of the latents' variance below 1 Hz (dim 2 .31 vs .15 real; one-shot .25); temperature 1.3 matches the latents'
   modulation spectrum (above 16 Hz .40 / .28 vs .39 / .32) but overshoots step size (+0.9 log2); 1.15 in between
   (std +0.8 / +0.2 log2 on the latents, step +0.6). Page: drone generated at T 1.0 and 1.15 (48 steps) for the ear.
+- 10:31 (old goal, Stage 2) percussion_stft_univ_scratch_long/last-v1 exported + streamed: decode 10.7% at 512, finite;
+  tonal excess 0.5 / 0.2 / 0.5 / 0.2 dB (e394 0.6 / 0.4 / 0.3 / 0.3): no added ringing, onsets .61 / .58 / .61 / .57
+  (e394 .59 / .56 / .60 / .54). But oscillators carry 96-98% of the energy (the STFT part barely starts from random
+  init), so tonal_balance -1 leaves almost nothing on it: e394 (seeded, STFT part playing the noise) stays the model
+  for the bends.
+- 10:31 drone_lr1e4_long / percussion_lr1e4_long: flow prior, lr 1e-4, 60 min (PLANC held).
