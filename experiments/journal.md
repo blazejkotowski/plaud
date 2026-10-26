@@ -1025,3 +1025,7 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   detector. Off by default; harbour stays at e349. Loss-side tweaks on harbour are at a plateau (5 ms p02 .72).
 - 07:18 From-scratch short tests (final recipe, random init, 20 min): drone_sampled_stft_univ_scratch,
   percussion_stft_univ_scratch. The other sound sets have no StftSynth model to seed from.
+- 07:40 From scratch, 20 min: drone 2.8 .30 .94 -.01 | 1.0 .95 .98 .03 | 5.2 .41 .97 .06 | 5.1 .66 .98 .12 (oscillators
+  87-100%); percussion - .96 1.00 .58 | 0.7 .96 .99 .55 | - .96 .99 .60 | - .95 .99 .52, oscillators 96-99% (the STFT
+  part barely starts from random init), tonal excess 0.2-0.6 dB (no added ringing). The recipe trains from scratch.
+- 07:41 2 h continuations: drone_sampled_stft_univ_scratch_long, percussion_stft_univ_scratch_long.
