@@ -1043,3 +1043,4 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   all finite; spectral centroid ratio vs no bend: stretch +1 oct 1.94 / 1.84 / 1.41, -1 oct 0.49 / 0.47 / 0.56; warp +1
   0.20 / 2.15 / 0.43 (-6 / -10 / -2.5 dB; percussion goes up while the formula moves content down: open); roll 0.1
   moves up; limit 0.9 thins at level; waveshaping 0.5 no level / centroid change (only the STFT part's coherence).
+  Warp explained: +1 maps f -> f^2 / (fs/2), all content moves down and the lows go to ~DC (a 60 Hz kick to 0.15 Hz); percussion's energy is low, so what survives is brighter: centroid up (oscillators 260 -> 436 Hz, STFT 487 -> 2882 Hz, both parts alike), the StftSynth's own formula. Not a bug.
