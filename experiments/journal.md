@@ -1265,3 +1265,12 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   finite); ~/Downloads/plaud_univ_flow/01-03 and plaud_flow_prior_2026-10-26.zip repacked; brief (Markdown, doc) updated.
   machine_halls / underground (2 h runs going, started on the old code: the change is export-side only, ws = 0 in training)
   will be exported with the fixes.
+- 17:20 User: "expose [antirep] as another inlet". FlowPriorWrapper inlet 11, Repetition (0..1), appended after Reseed so the
+  other ten keep their positions (the export's labels, in_channels 11 via prior_in_channels). PLANC's anti-stasis: the chunk
+  after the clamped past is pushed away from the context's mean, blk + 0.35 rep (blk - cbar), before it is rolled into the
+  context so it compounds (first chunk: its own mean). drone_c64, 4 x 90 s streamed, log2(gen / real) of control std
+  (loudness, centroid, z0, z1) / step: rep 0 -.23 -.11 -.58 -.29 / -.42 -.12 -.34 -.62; rep .5 -.02 -.09 -.37 -.17 / -.15
+  +.14 +.06 -.27; rep 1 +.16 -.08 -.12 -.02 / +.09 +.38 +.48 +.11. Energy in spectral peaks .44 / .43 / .40 (real .48), seams
+  unchanged (1.0-1.15). 10-s segment statistics show no slow settling at all in 90 s (the context is 1.4 s), so on this
+  flow the knob mostly restores the lost motion. Re-exported drone / percussion / harbour (prior 14.3% + decode 10.5-10.8%
+  at 512, worst 5.7-5.8 ms, finite), zips and brief (Markdown, doc) updated.

@@ -10,7 +10,8 @@ playhead), so no single call costs a whole ODE; latency is one chunk. The first 
 Inlets (x: [1, C, n], one value per control frame): LFO 1..lfo_in_dim (inert: the flow has no LFO conditioning; kept
 for a stable layout), Style X, Style Y (in [0, 1] as the discrete prior's pad, mapped onto the 5-95% range of training windows' styles), Temperature
 (the scale of the starting noise; 0 -> 1), Style CFG (1 = off), Smoothing (one-pole low-pass on every output control, features and latents,
-0 = off .. 0.95), Reseed Trigger (rising edge > 0.5: the next chunk starts without the past, a fresh phrase). Every
+0 = off .. 0.95), Reseed Trigger (rising edge > 0.5: the next chunk starts without the past, a fresh phrase), Repetition (0..1, the last inlet;
+anti-stasis: each chunk pushed away from the mean of its context, as PLANC's; 0 = off). Every
 control is read at the start of a chunk. Output: [1, D, n] de-standardised controls, what decode() takes.
 """
 from typing import List
@@ -36,7 +37,7 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("ramp", torch.linspace(0.0, 1.0, self.xfade + 2)[1:-1].view(1, 1, -1))
     self.n_features = int(n_features)
     self.lfo_in_dim = int(lfo_inputs)
-    self.prior_in_channels = self.lfo_in_dim + 2 + 1 + 1 + 1 + 1
+    self.prior_in_channels = self.lfo_in_dim + 2 + 1 + 1 + 1 + 1 + 1
     self.register_buffer("mean", mean.reshape(1, -1, 1).float())
     self.register_buffer("std", std.reshape(1, -1, 1).float())
     self.register_buffer("style_lo", style_lo.reshape(1, -1).float())
@@ -53,6 +54,7 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("work_prefix", torch.zeros(1))
     self.register_buffer("sc", torch.zeros(1, flow.null_style.shape[1]))
     self.register_buffer("cfg", torch.ones(1))
+    self.register_buffer("rep", torch.zeros(1))
     # frames ready to play (standardised) and the smoothing state
     self.register_buffer("ready", torch.zeros(1, self.D, 0))
     self.register_buffer("smooth", torch.zeros(1, self.D, 1))
@@ -85,6 +87,7 @@ class FlowPriorWrapper(torch.nn.Module):
     self.cfg = ctl[0, c + 3:c + 4].clone()
     if float(self.cfg[0]) <= 0.0:
       self.cfg = torch.ones(1, device=ctl.device)
+    self.rep = torch.clamp(ctl[0, c + 6:c + 7], 0.0, 1.0).clone()
     self.x0 = torch.randn_like(self.x0) * temp
     self.x = self.x0.clone()
     self.k = torch.zeros(1, device=ctl.device)
@@ -121,6 +124,13 @@ class FlowPriorWrapper(torch.nn.Module):
     C = self.context
     L = self.xfade
     x = self.x
+    r = float(self.rep[0])
+    if r > 1.0e-6:
+      # Repetition, as PLANC's anti-stasis: a long context makes every chunk continue the last and the sound settles; push
+      # the chunk (everything after the clamped past) away from the mean of what the context has been doing. 0 = off.
+      cbar = self.past[..., :C - L].mean(dim=2, keepdim=True) if float(self.has_past[0]) > 0.5 else x.mean(dim=2, keepdim=True)
+      blk = x[..., C - L:]
+      x = torch.cat([x[..., :C - L], blk + 0.35 * r * (blk - cbar)], dim=2)
     if float(self.has_past[0]) > 0.5:
       # the held-back frames crossfaded into their regeneration (on a reseed too: a fresh phrase, joined), then the
       # chunk's new frames but its last L, held back in turn

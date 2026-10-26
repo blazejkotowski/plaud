@@ -17,6 +17,7 @@ ap.add_argument("--x", type=float, default=0.5); ap.add_argument("--y", type=flo
 ap.add_argument("--temperature", type=float, default=1.0); ap.add_argument("--seconds", type=float, default=16)
 ap.add_argument("--fs", type=int, default=48000); ap.add_argument("--rf", type=int, default=256)
 ap.add_argument("--set", nargs="*", default=[], help="attributes, e.g. ode_steps=12 clock_div=4")
+ap.add_argument("--rep", type=float, default=0.0, help="the Repetition inlet")
 a = ap.parse_args()
 torch.set_num_threads(1)
 for buf in (512, 1024, 2048):
@@ -25,8 +26,8 @@ for buf in (512, 1024, 2048):
     k, v = kv.split("="); getattr(m, f"set_{k}")(float(v))
   fr = buf // a.rf
   n_calls = int(a.seconds * a.fs) // buf
-  C = 10                                                                         # LFO 1-4, X, Y, temp, CFG, smoothing, reseed
-  ctl = torch.zeros(1, C, fr); ctl[0, 4] = a.x; ctl[0, 5] = a.y; ctl[0, 6] = a.temperature; ctl[0, 7] = 1.0
+  C = 11                                                                         # LFO 1-4, X, Y, temp, CFG, smoothing, reseed, repetition
+  ctl = torch.zeros(1, C, fr); ctl[0, 4] = a.x; ctl[0, 5] = a.y; ctl[0, 6] = a.temperature; ctl[0, 7] = 1.0; ctl[0, 10] = a.rep
   outs, tp, td, worst = [], 0.0, 0.0, 0.0
   with torch.no_grad():
     for i in range(n_calls):

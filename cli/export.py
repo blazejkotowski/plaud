@@ -185,7 +185,7 @@ class ScriptedDDSP(nn_tilde.Module):
         # The flow prior (ddsp/prior/flow_stream.py) keeps the discrete prior's style layout, so patches carry over.
         labels = [f'(signal) LFO {i}' for i in range(1, int(self.prior_model.lfo_in_dim) + 1)]
         labels += ['(signal) Style X', '(signal) Style Y', '(signal) Temperature', '(signal) Style CFG',
-                   '(signal) Smoothing', '(signal) Reseed Trigger']
+                   '(signal) Smoothing', '(signal) Reseed Trigger', '(signal) Repetition']
         self.register_method(
           "prior",
           in_channels=int(self.prior_model.prior_in_channels),

@@ -30,7 +30,7 @@ def main():
   ap.add_argument("--buffer", type=int, default=512); ap.add_argument("--steps", type=int, default=12)
   ap.add_argument("--hop", type=int, default=128); ap.add_argument("--context", type=int, default=256)
   ap.add_argument("--temperature", type=float, default=1.0); ap.add_argument("--cfg", type=float, default=1.0)
-  ap.add_argument("--xfade", type=int, default=16)
+  ap.add_argument("--xfade", type=int, default=16); ap.add_argument("--rep", type=float, default=0.0)
   ap.add_argument("--style-split", default="val", help="where the passages' styles come from: 'val' (the last 5% of each "
                   "file) or 'train'")
   a = ap.parse_args()
@@ -66,7 +66,7 @@ def main():
     xy = (S[torch.randint(0, len(S), (1,))] - lo) / (hi - lo)                       # a real window's style on the [0, 1] pad
     ctl = torch.zeros(1, w.prior_in_channels, per_call)
     L = w.lfo_in_dim
-    ctl[0, L:L + 2] = xy.view(2, 1); ctl[0, L + 2] = a.temperature; ctl[0, L + 3] = a.cfg
+    ctl[0, L:L + 2] = xy.view(2, 1); ctl[0, L + 2] = a.temperature; ctl[0, L + 3] = a.cfg; ctl[0, L + 6] = a.rep
     w.reset_state()
     outs = []
     with torch.no_grad():
