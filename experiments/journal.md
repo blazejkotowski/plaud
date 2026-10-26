@@ -981,3 +981,14 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   Tonal excess: percussion e394 0.6 / 0.4 / 0.3 / 0.3 dB (model 0.6 / 0.4 / 1.5 / 1.6), drone e449 2.1 / 1.2 / 0.9 /
   0.8 (model 2.8 / 0.9 / 2.7 / 0.8). Page v20: these two checkpoints, level-matched. Ear pending.
 - 04:13 Stage 2 started: harbour_stft_univ (seeded) and drone_sampled_stft_univ_env10 (EnvelopeLoss 1.0), 20 min.
+- 04:35 Stage 2 short tests (20 min):
+  | drone _env10 (EnvelopeLoss 1.0) | 1.2 .43 .96 .06 | 0.4 .96 .99 .01 | 1.7 .41 .98 .03 | 0.0 .56 .98 .07 |  no gain over 0.3: keep 0.3
+  | harbour current model | 9.9 .64 .92 .21 | 10.4 .46 .91 .08 | 9.7 .80 .98 .14 | 15.9 .69 .98 .08 |
+  | harbour_stft_univ | 0.0 .59 .92 .11 | 3.0 .43 .94 .12 | 4.3 .68 .97 .09 | 0.7 .70 .99 .08 |
+  Harbour: partials / hum back (deficit 0.0-4.3 vs 9.7-15.9), 100 ms envelope as good, tonal excess lower (2.1-4.1 vs
+  4.6-6.7 dB); 5 ms envelope lower on p00-p02 and p00 onsets .11 vs .21; 5 ms flutter amount as the original's
+  (random fine envelope, as on the drone). Oscillators 40 / 99 / 95 / 100%: they take harbour's water noise.
+- SineBankSynth tonal_median (new, default off): tonal-loss peaks judged against the +-7-bin median. Peaks per frame
+  (32768 / 8192 points): pure tone 1 / 1 in every mode; white noise 41 / 8 at the default (6 dB over the mean), 20 / 3 at
+  median 10 dB, 1 / 0 at median 15 dB, with the tone still caught.
+- 04:36 harbour_stft_univ_med (fresh seed, median 15 dB) vs harbour_stft_univ_cont (the plain run + 20 min), 20 min.

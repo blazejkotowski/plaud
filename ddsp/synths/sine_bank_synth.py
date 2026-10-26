@@ -37,12 +37,16 @@ class SineBankSynth(BaseSynth):
       a step off a partial). The audio loss alone can't bring the oscillators in: where the STFT part already plays a
       partial's energy as noise, a quieter oscillator only changes the mix to second order, under random-phase noise,
       and the drone smoke tests (2026-10-26) sent every oscillator to silence; this gives them a first-order target
+    - tonal_median: 1 = a peak is judged against the +-7-bin median instead of the mean: a sine's main lobe no longer
+      raises its own reference, while a noise bin needs tonal_db over the median (noisy sets: random noise peaks
+      recruit oscillators; 6 dB over the mean passes ~5% of noise maxima)
   Params per control frame: one amplitude per oscillator.
   """
 
   def __init__(self, f_lo: float = 30.0, f_hi: float = 6000.0, step_cents: float = 10.0, seed: int = 0,
                stream_delay: int = -1, tonal_loss_weight: float = 0.0, tonal_ffts: List[int] = [32768, 8192],
-               tonal_db: float = 6.0, tonal_range_db: float = 50.0, tonal_cents: float = 5.0, fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
+               tonal_db: float = 6.0, tonal_range_db: float = 50.0, tonal_cents: float = 5.0, tonal_median: int = 0,
+               fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
                device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     self._hop = int(resampling_factor)
@@ -74,6 +78,7 @@ class SineBankSynth(BaseSynth):
     self._tonal_ratio = 10.0 ** (float(tonal_db) / 10.0)
     self._tonal_floor = 10.0 ** (-float(tonal_range_db) / 20.0)
     self._tonal_cents = float(tonal_cents)
+    self._tonal_median = int(tonal_median)
     self.register_buffer('_last_y', torch.zeros(0, 0, device='cpu'), persistent=False)   # for aux_loss
 
   @property
@@ -190,7 +195,10 @@ class SineBankSynth(BaseSynth):
       unflat = lambda v: v.reshape(B, T, nb).transpose(1, 2)
       f = torch.arange(nb, device=x.device, dtype=torch.float32) * (float(self._fs) / N)
       band = ((f >= self._f_lo * 2.0 ** (-self._tonal_cents / 1200.0)) & (f <= f_top)).view(1, -1, 1)
-      local = unflat(F.avg_pool1d(flat(X.pow(2)), 15, 1, 7, count_include_pad=False))
+      if self._tonal_median == 1:
+        local = unflat(F.pad(flat(X.pow(2)), (7, 7), mode='replicate').unfold(-1, 15, 1).median(-1).values)
+      else:
+        local = unflat(F.avg_pool1d(flat(X.pow(2)), 15, 1, 7, count_include_pad=False))
       left = torch.cat([torch.zeros_like(X[:, :1]), X[:, :-1]], 1)
       right = torch.cat([X[:, 1:], torch.zeros_like(X[:, :1])], 1)
       peak = (X >= left) & (X > right) & (X.pow(2) > self._tonal_ratio * local) \
