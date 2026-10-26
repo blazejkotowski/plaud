@@ -1280,3 +1280,8 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   .69 .05 | 3.9 .79 .97 .26 (factory 8.5 .69 .97 .06 | 13.1 .29 .65 .03 | 14.6 .22 .53 .04 | 9.8 .73 .95 .15); unchanged since e124.
   Tonal excess 3.7 / 2.4 / 1.4 / 2.1 vs 5.5 / 4.4 / 5.8 / 3.5 dB. Picked e224; flow prior started (flow.sh, NO_HOLD: the two
   short tests hold PLANC).
+- 19:05 underground_long vs the factory model, e209: 0.0 .27 .69 .08 | 0.0 .52 .90 .07 | 10.5 .98 .99 .16 | 12.6 .79 .99 .04 (factory 13.8
+  .22 .64 .01 | 13.8 .44 .89 .00 | 8.3 .76 .78 .03 | 15.6 .74 .98 .02): all better except passage 3's partial deficit (10.5 vs
+  8.3 dB; 14.1 at the short test); tonal excess 6.8 / 3.7 / 0.3 / 3.2 vs 7.5 / 5.3 / 5.2 / 5.0. Picked e209, flow prior started
+  (known issue for the README). Status table given to the user: 01-03 zipped; 04 flow training; 05 flow starting; 06, 07 short
+  tests; 08 not started.
