@@ -248,6 +248,9 @@ class DDSP(L.LightningModule):
     self.register_buffer('_latent_quantiles', torch.zeros(2, self.latent_size))
 
     self._total_synth_params = sum([s.n_params for s in self.synths])
+    # tonal_balance (see _synthesize): the smoothed tonal / noisy frame energies carried across streaming calls
+    self.register_buffer('_tb_energy', torch.zeros(0, 2), persistent=False)
+    self._streaming = False
     # Sanity checks on dims
     assert isinstance(self.feature_dim, int) and self.feature_dim >= 0, "feature_dim must be >= 0"
     assert isinstance(self.latent_size, int) and self.latent_size >= 0, "latent_dim must be >= 0"
@@ -997,9 +1000,12 @@ class DDSP(L.LightningModule):
                   limit_mode: int=0, spectral_roll: float=0.0, spectral_stretch: float=0.0,
                   spectral_warp: float=0.0, harmonise_amount: float=0.0, harmonise_notes: int=0,
                   harmonise_focus: float=0.0, partial_merge: bool=True,
-                  harmonise_cents: Optional[List[float]]=None) -> torch.Tensor:
+                  harmonise_cents: Optional[List[float]]=None, tonal_balance: float=0.0) -> torch.Tensor:
     """
     Synthesizes a signal from the predicted amplitudes and the baked noise bands.
+    tonal_balance: -1 only the noisy synths, 0 as trained, +1 only the tonal ones (SineBankSynth, SineSynth), with the
+    loudness kept: both parts are scaled by sqrt((Et + En) / (gt^2 Et + gn^2 En)) from their energies smoothed over
+    ~0.3 s (so a kept part isn't pumped up under every hit of the other), at most +20 dB. Off on single-group models.
     Args:
       - params: torch.Tensor[batch_size, params, sig_length], the predicted synth parameters
       - waveshaping: float, the amount of waveshaping to apply to the signal
@@ -1039,10 +1045,55 @@ class DDSP(L.LightningModule):
         # Default call with parameters only
         audio.append(synth(synth_params))
 
+    b = max(-1.0, min(tonal_balance, 1.0))
+    if b != 0.0:
+      yt = torch.zeros_like(audio[0])
+      yn = torch.zeros_like(audio[0])
+      n_tonal = 0
+      i = 0
+      for part in self.synths:
+        if part.jit_name in ("SineBankSynth", "SineSynth"):
+          yt = yt + audio[i]
+          n_tonal += 1
+        else:
+          yn = yn + audio[i]
+        i += 1
+      if 0 < n_tonal < len(audio):
+        audio = [self._balance(yt, yn, b)]
+
     # Sum across synths -> [B*N, 1, T], then restore the channel axis -> [B, N, T]
     mixed = torch.sum(torch.hstack(audio), dim=1, keepdim=True)
     return mixed.reshape(B, N, mixed.shape[-1])
 
+
+  def _balance(self, yt: torch.Tensor, yn: torch.Tensor, b: float) -> torch.Tensor:
+    """tonal_balance b of the tonal part yt and the noisy part yn ([B, 1, n]); see _synthesize."""
+    gt = min(1.0, 1.0 + b)
+    gn = min(1.0, 1.0 - b)
+    hop = int(self._resampling_factor)
+    B, n = yt.shape[0], yt.shape[-1]
+    T = n // hop
+    if T == 0:
+      return gt * yt + gn * yn
+    e = torch.stack([yt[:, 0, :T * hop].reshape(B, T, hop).pow(2).mean(-1),
+                     yn[:, 0, :T * hop].reshape(B, T, hop).pow(2).mean(-1)], -1)        # [B, T, 2]
+    alpha = 1.0 - math.exp(-float(hop) / (0.3 * float(self.fs)))
+    if self._streaming and self._tb_energy.shape[0] == B:
+      cur = self._tb_energy
+    else:
+      cur = e[:, 0]
+    sm = torch.empty_like(e)
+    for t in range(T):
+      cur = cur + alpha * (e[:, t] - cur)
+      sm[:, t] = cur
+    if self._streaming:
+      self._tb_energy = cur.detach()
+    g = torch.sqrt((sm[..., 0] + sm[..., 1] + 1.0e-12) / (gt * gt * sm[..., 0] + gn * gn * sm[..., 1] + 1.0e-12))
+    g = torch.clamp(g, max=10.0)
+    g = torch.repeat_interleave(g, hop, dim=1)
+    if g.shape[1] < n:
+      g = torch.cat([g, g[:, -1:].expand(B, n - g.shape[1])], 1)
+    return (gt * yt + gn * yn) * g.unsqueeze(1)
 
   def _reconstruction_loss(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     """Computes reconstruction as weighted sum of configured losses.

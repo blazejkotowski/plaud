@@ -42,6 +42,9 @@ def main():
   ap.add_argument("--bend", default="", help="synth bends for every passage, e.g. 'spectral_stretch=-0.415,waveshaping_factor=0.5'")
   ap.add_argument("--dump-mag", action="store_true", help="also save each StftSynth's predicted magnitudes, pNN_mag.npy")
   ap.add_argument("--synth-set", default="", help="synth attributes to override, e.g. '_phase_mode=3' (StftSynth hybrid phase)")
+  ap.add_argument("--ctl-decimate", type=int, default=1, help="average the decoder's inputs (features, latents) over K "
+                  "control frames and interpolate back: how much control rate a prior has to generate")
+  ap.add_argument("--ctl-only", default="", help="with --ctl-decimate: 'features' or 'latents' to decimate only those")
   args = ap.parse_args()
 
   cfg = OmegaConf.load(args.config)
@@ -81,9 +84,16 @@ def main():
       if hasattr(syn, k):                                                         # a multi-synth model: the synths that have it
         setattr(syn, k, type(getattr(syn, k))(float(v)))
   if args.bend:
-    bends = {k: float(v) for k, v in (b.split("=") for b in args.bend.split(","))}
+    bends = {k: (int(float(v)) if k in ("harmonise_notes", "limit_mode") else float(v)) for k, v in (b.split("=") for b in args.bend.split(","))}
     synthesize = model._synthesize
     model._synthesize = lambda p, **k: synthesize(p, **{**bends, **k})
+  if args.ctl_decimate > 1:
+    k = args.ctl_decimate
+    def lp(x):                                                                    # [B, T, D]
+      y = torch.nn.functional.avg_pool1d(x.transpose(1, 2), k, k, ceil_mode=True)
+      return torch.nn.functional.interpolate(y, size=x.shape[1], mode="linear", align_corners=False).transpose(1, 2)
+    fwd = model.decoder.forward
+    model.decoder.forward = lambda f, z: fwd(f if args.ctl_only == "latents" else lp(f), z if args.ctl_only == "features" else lp(z))
   if model.encoder is not None:
     model.encoder.reparametrize = lambda mean, scale: (mean, torch.tensor(0.0, device=mean.device))
   data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=int(fs * float(cfg.audio.chunk_duration_s)),

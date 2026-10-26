@@ -1044,3 +1044,52 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   0.20 / 2.15 / 0.43 (-6 / -10 / -2.5 dB; percussion goes up while the formula moves content down: open); roll 0.1
   moves up; limit 0.9 thins at level; waveshaping 0.5 no level / centroid change (only the STFT part's coherence).
   Warp explained: +1 maps f -> f^2 / (fs/2), all content moves down and the lows go to ~DC (a 60 Hz kick to 0.15 Hz); percussion's energy is low, so what survives is brighter: centroid up (oscillators 260 -> 436 Hz, STFT 487 -> 2882 Hz, both parts alike), the StftSynth's own formula. Not a bug.
+- 09:42 From-scratch 2 h runs, final (last): drone 2.0 .36 .94 -.02 | 0.3 .96 .99 .03 | 2.6 .36 .94 .03 | 0.3 .59 .98 .14
+  (Stage 1 deficit, 100 ms .94 on p00 / p02 vs e449's .96 / .98); percussion - .97 1.00 .61 | 0.0 .97 1.00 .58 | - .97
+  1.00 .61 | - .96 1.00 .57, onsets above e394 on every passage. Not exported yet. machine_halls short test cancelled
+  (the user moved the goal to the prior).
+
+## 2026-10-26 Flow prior over the controls (PLANC-style) + bends on both halves of the universal synth
+
+User: "I think you can switch the goal to the PLANC-style prior." The idea: PLANC's rectified-flow prior
+(planc/prior/flow_prior.py) over what decode() takes (loudness, centroid, 2 latents; 187.5 Hz), replacing the
+LatentCompressor + AR-token chain.
+- Control rate test (experiments/prior_flow/decimate.sh; eval_passages.py --ctl-decimate K [--ctl-only]: the decoder's
+  inputs averaged over K frames and interpolated back), universal drone e449 / percussion e394, scores per passage:
+  drone, all controls K2 deficit 12.1 / 1.4 / 12.0 / 2.2 dB (K1 1.2 / 0.4 / 2.0 / 0.0), 100 ms env p00 .96 -> .82; latents
+  only: the same (12.0 / 1.4 / 12.1 / 2.4); features only: no change up to K4. Percussion onsets K1 .59 .56 .60 .54, all
+  K2 .49 .46 .50 .43, features only K2 .54 .47 .53 .44, latents only K2 .55 .52 .58 .54. So the drone's partials live in
+  the latents' fast motion (cache: 75% of the latent variance above 16 Hz, 25-28% above 64 Hz) and the hits in the
+  features: the prior has to generate the full 187.5 Hz. (PLANC worked at 47 Hz on a 256-dim latent.)
+- ddsp/prior/flow_prior.py (FlowPrior: 16 dilated FiLM conv blocks, dilations 1..128 twice, receptive field 2041 frames
+  = 10.9 s, 256 channels, 8.8M params; style VAE (mean+std pooling, style_dim 2 = the XY pad, free bits); null style for
+  CFG; sample() clamps a prefix on the flow path, the stream's continuation). experiments/prior_flow/: build_cache.py
+  (per-file control trajectories, mean latents smoothed as in training: drone 34 files 79 min, percussion 38 files 76
+  min), train_flow.py (random windows of 512 frames, last 5% of each file for validation, cosine LR, time limit),
+  render.py (16 s passages generated as a stream: 512-frame windows, 256 clamped; --real decodes real windows),
+  stats.py (control std / step std / modulation spectrum vs real; audio onset rate, loudness spread, flux), queue.sh.
+- 09:45 drone_f1, percussion_f1: 20 min side by side (PLANC held).
+- Bends on both halves (user: "the bends need to affect both synths, so harmonising for example, rolling"): roll /
+  stretch / warp / limit already did; harmonise reached neither (only BendableNoiseBandSynth had it), waveshaping only
+  the STFT part. New: stft_synth.Harmoniser (the noise bands' note snapping for any set of components), used on
+  StftSynth's bins and SineBankSynth's oscillators; SineBankSynth waveshaping = per-frame level scatter |sqrt(1-w) +
+  sqrt(w) g| (each sine a narrow noise band at 1; StftSynth's coherence knob); DDSP._synthesize tonal_balance (user: "a
+  bend that allows to modify the balance between the tonal and noisy part"): -1 noisy synths only .. +1 tonal only,
+  loudness kept from 0.3 s smoothed energies, at most +20 dB; export attribute tonal_balance.
+  Drone e449 p00 offline (rms dB / median flatness 60 Hz-5 kHz / share of energy on C Eb F G Bb): base -26.7 .016 .51;
+  harmonise 1, focus .7: -26.8 .0003 .94; tonal +1: -26.7 .013; -0.5: -26.7 .021; noisy -1 at the first +12 dB cap -43.8
+  (the drone's noise part sits ~17 dB under), cap raised to +20 dB.
+- Export: tonal_balance first failed to script (comprehension ifs; a loop variable named like _synthesize's own
+  `synth`), fixed. Harmonise first cost decode 32% of real time at buffer 512 (33 index_adds per call); now one
+  precomputed [N, N] matrix product (same output, max diff 2e-7): 14.6% (drone) / 15.1% (percussion) vs 10.6 / 10.9%
+  unbent. Streamed (bend_stream.sh, re-exported e449 / e394): tonal_balance -1 / +1 / 0.5, harmonise, waveshaping 0.6 all
+  finite; decode 11.4-11.6% at 512 except harmonise. Drone tonal_balance -1 is still 9 dB under the unbent level at
+  the +20 dB cap (the drone's noise part sits ~29 dB under its oscillators); percussion -1 within 2.3 dB.
+- 10:05 drone_f1 / percussion_f1 (20 min, 25.5k steps, 8.8M params): overfit, val best at 5k (drone .477) / 4-7k
+  (percussion .618), then rising (.522 / .686) while train mse falls to .36. Stats vs real (16 s, 4 passages; best.pt, 48
+  Euler steps): percussion control std log2 -0.16 / -0.20 / -0.11 / -0.36, modulation spectrum within ~0.03 per band,
+  onsets 7.2/s vs 9.2, loudness spread 9.0 vs 10.6 dB; drone latents under-move: share above 16 Hz 0.35 / 0.29 vs 0.71 /
+  0.57 real, the drone's partials' carrier (control-rate test). 48 steps > 12 steps on std / step size; best > last on
+  onset rate for the drone (1.1 vs 2.0-2.8/s, real 1.8: hmm, last is closer). Page v23: bends section + flow prior
+  section (best, 48 steps), the universal reconstructions below.
+- 10:07 drone_c128, percussion_c128 (128 channels, 3.0M params), drone_lr1e4 (lr 1e-4), 20 min.

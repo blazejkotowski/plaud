@@ -125,6 +125,9 @@ class ScriptedDDSP(nn_tilde.Module):
     # Harmonise detune per pitch class, in cents (harmonise_cents_0 = C ... harmonise_cents_11 = B).
     for k in range(12):
       self.register_attribute(f"harmonise_cents_{k}", 0.0)
+    # Tonal / noisy balance: -1 only the noisy synths, 0 as trained, +1 only the tonal ones (oscillators), loudness kept
+    # (DDSP._synthesize). Inert on models with only one kind of synth.
+    self.register_attribute("tonal_balance", 0.0)
     # Post-net strength: 0 = raw synth (post-net bypassed), 1 = fully transformed. Default on.
     self.register_attribute("postnet_mix", 1.0 if self.has_stage2 else 0.0)
 
@@ -237,7 +240,8 @@ class ScriptedDDSP(nn_tilde.Module):
                                         harmonise_cents=[self.harmonise_cents_0[0], self.harmonise_cents_1[0], self.harmonise_cents_2[0],
                                                          self.harmonise_cents_3[0], self.harmonise_cents_4[0], self.harmonise_cents_5[0],
                                                          self.harmonise_cents_6[0], self.harmonise_cents_7[0], self.harmonise_cents_8[0],
-                                                         self.harmonise_cents_9[0], self.harmonise_cents_10[0], self.harmonise_cents_11[0]])
+                                                         self.harmonise_cents_9[0], self.harmonise_cents_10[0], self.harmonise_cents_11[0]],
+                                        tonal_balance=self.tonal_balance[0])
     # print("Audio shape before interpolation:", audio.shape)
 
     # Stage-2 faithful post-net: transform the synth output, conditioned on the full control
@@ -658,6 +662,15 @@ class ScriptedDDSP(nn_tilde.Module):
   @torch.jit.export
   def set_harmonise_cents_11(self, value: float):
     self.harmonise_cents_11 = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_tonal_balance(self) -> float:
+    return self.tonal_balance[0]
+
+  @torch.jit.export
+  def set_tonal_balance(self, value: float):
+    self.tonal_balance = (value, )
     return 0
 
   @torch.jit.export

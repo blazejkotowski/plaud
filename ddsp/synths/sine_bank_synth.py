@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 
 from .synths import BaseSynth, register_synth
-from .stft_synth import limit_mask
+from .stft_synth import Harmoniser, limit_mask
 
 
 @register_synth
@@ -23,8 +23,10 @@ class SineBankSynth(BaseSynth):
   late (>= hop; set it to the StftSynth's latency, n_fft / 2, to keep the two aligned).
 
   Bends act on the grid as StftSynth's on its bins (stretch, warp, roll map each oscillator's frequency to a source
-  frequency), so tones and noise move together; limit_components keeps the loudest oscillators. waveshaping_factor
-  and the harmonise arguments are accepted for _synthesize's uniform call and unused.
+  frequency), so tones and noise move together; harmonise snaps the oscillators' power to the held notes (Harmoniser,
+  as StftSynth's bins); limit_components keeps the loudest oscillators. waveshaping_factor is StftSynth's coherence
+  knob here too: each oscillator's level is scattered frame by frame, |sqrt(1 - w) + sqrt(w) g| with g complex
+  Gaussian (mean power kept), so at 1 every sine is a narrow noise band (~ the frame rate wide).
 
   Arguments:
     - f_lo, f_hi: the grid's range in Hz (oscillators at or above fs / 2 are dropped)
@@ -86,6 +88,7 @@ class SineBankSynth(BaseSynth):
     self.tonal_off_weight = float(tonal_off_weight)
     self._tonal_off = 10.0 ** (float(tonal_off_db) / 20.0)
     self.register_buffer('_last_y', torch.zeros(0, 0, device='cpu'), persistent=False)   # for aux_loss
+    self._harmoniser = Harmoniser(f)
 
   @property
   def n_params(self):
@@ -143,8 +146,13 @@ class SineBankSynth(BaseSynth):
     a = parameters
     if spectral_roll != 0.0 or spectral_stretch != 0.0 or spectral_warp != 0.0:
       a = self._bend(a, spectral_roll, spectral_stretch, spectral_warp)
+    a = self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
     if limit_components > 0.0:
       a = a * limit_mask(a, limit_components, limit_mode)
+    scatter = max(0.0, min(waveshaping_factor, 1.0))
+    if scatter > 0.0:
+      g = torch.randn(a.shape[0], a.shape[1], a.shape[2], 2, device=a.device, dtype=a.dtype) * math.sqrt(0.5 * scatter)
+      a = a * torch.sqrt((math.sqrt(1.0 - scatter) + g[..., 0]) ** 2 + g[..., 1] ** 2)
     B, K, T = a.shape
     hop = self._hop
     two_pi = 2.0 * math.pi

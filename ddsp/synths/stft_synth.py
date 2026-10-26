@@ -47,6 +47,84 @@ def limit_mask(x: torch.Tensor, limit_components: float, limit_mode: int) -> tor
     return m
 
 
+class Harmoniser(torch.nn.Module):
+  """Harmonise for a fixed set of components (bins, oscillators) at frequencies freqs: snap them to the pitch classes
+  in `notes` (bit k = pitch class k, C = 0), each detuned by cents[k], as BendableNoiseBandSynth does its bands:
+  every component between f_lo and f_hi sends `amount` of its power (components add incoherently) to the component
+  nearest its nearest allowed note, spread over a Gaussian of up to +-0.35 semitone at a soft focus (0; 1 = laser).
+  Components are only as fine as their spacing: an STFT bin is wider than a semitone below ~800 Hz (1024 points,
+  48 kHz), so there only the stretches between notes empty; a 10-cent grid takes the detune to 10 cents."""
+
+  def __init__(self, freqs: torch.Tensor, f_lo: float = 30.0, f_hi: float = 12000.0):
+    super().__init__()
+    f = freqs.float()
+    self.register_buffer('_pitch', 69.0 + 12.0 * torch.log2(torch.clamp(f, min=1.0) / 440.0), persistent=False)
+    self.register_buffer('_keep', (f >= f_lo) & (f <= f_hi), persistent=False)
+    self.register_buffer('_idx', torch.zeros(0, 1, dtype=torch.long), persistent=False)
+    self.register_buffer('_w', torch.zeros(0, 1), persistent=False)
+    self.register_buffer('_M', torch.zeros(0, 0), persistent=False)              # [N, N]: moved = M @ power
+    self._notes: int = -1
+    self._focus: float = -1.0
+    self._cents: List[float] = [0.0] * 12
+
+  def _build(self, notes: int, focus: float, cents: List[float]):
+    pitch = self._pitch
+    N = pitch.shape[0]
+    dev = pitch.device
+    bits = torch.tensor([(notes >> k) & 1 for k in range(12)], device=dev)
+    detune = torch.tensor(cents, dtype=torch.float32, device=dev) / 100.0
+    midi = torch.arange(12, 136, device=dev)
+    allowed = bits[midi % 12] == 1
+    targets = midi[allowed].float() + detune[midi[allowed] % 12]                 # [M] allowed (detuned) pitches
+    which = torch.argmin(torch.abs(pitch.unsqueeze(1) - targets.unsqueeze(0)), dim=1)
+    nearest_note = targets[which]
+    note_comp = torch.argmin(torch.abs(targets.unsqueeze(1) - pitch.unsqueeze(0)), dim=1)
+    own = torch.arange(N, device=dev)
+    dest = torch.where(self._keep, note_comp[which], own)
+    width = 0.35 * (1.0 - max(0.0, min(focus, 1.0)))
+    if width < 1.0e-3:
+      idx = dest.unsqueeze(1)
+      w = torch.ones(N, 1, device=dev)
+    else:
+      offsets = torch.arange(-16, 17, device=dev)
+      idx = torch.clamp(dest.unsqueeze(1) + offsets.unsqueeze(0), 0, N - 1)                         # [N, 33]
+      w = torch.exp(-0.5 * ((pitch[idx] - nearest_note.unsqueeze(1)) / width) ** 2)
+      w[:, 16] = 1.0
+      w = w / w.sum(dim=1, keepdim=True)
+      stay = torch.zeros_like(w)
+      stay[:, 16] = 1.0
+      idx = torch.where(self._keep.unsqueeze(1), idx, own.unsqueeze(1).expand(N, 33))
+      w = torch.where(self._keep.unsqueeze(1), w, stay)
+    self._idx = idx
+    self._w = w
+    rows = idx.reshape(-1)
+    cols = own.unsqueeze(1).expand(N, idx.shape[1]).reshape(-1)
+    self._M = torch.zeros(N, N, device=dev).index_put_((rows, cols), w.reshape(-1), accumulate=True)
+    self._notes = notes
+    self._focus = focus
+    self._cents = cents
+
+  def forward(self, x: torch.Tensor, amount: float, notes: int, focus: float,
+              cents: Optional[List[float]] = None) -> torch.Tensor:
+    """x [B, N, T] amplitudes; amount 0 or no notes = x unchanged."""
+    amount = max(0.0, min(amount, 1.0))
+    notes = notes & 4095
+    if amount <= 0.0 or notes == 0:
+      return x
+    c = [0.0] * 12
+    if cents is not None and len(cents) == 12:
+      c = [max(-100.0, min(float(v), 100.0)) for v in cents]
+    changed = notes != self._notes or abs(focus - self._focus) > 1.0e-4 or self._idx.shape[0] != x.shape[1]
+    for k in range(12):
+      if abs(c[k] - self._cents[k]) > 1.0e-3:
+        changed = True
+    if changed:
+      self._build(notes, focus, c)
+    P = x * x
+    moved = torch.matmul(self._M.to(P.dtype), P)
+    return torch.sqrt(torch.clamp((1.0 - amount) * P + amount * moved, min=0.0))
+
+
 @register_synth
 class StftSynth(BaseSynth):
   """
@@ -68,7 +146,7 @@ class StftSynth(BaseSynth):
   above its surroundings, with its main lobe), and gives every other bin random phase, louder by sqrt(n_fft / hop)
   because random phases overlap-add incoherently.
 
-  Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, limiting);
+  Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, harmonise, limiting);
   `waveshaping_factor` is the coherence knob here: the share of random phase added (0 coherent, 1 noise).
 
   Arguments:
@@ -143,6 +221,7 @@ class StftSynth(BaseSynth):
     self.register_buffer('_tail', torch.zeros(0, 0), persistent=False)
     self.register_buffer('_rise_prev', torch.zeros(0, 0, 0), persistent=False)   # hybrid: the last onset_hold frames' onsets
     self.register_buffer('_last_mag', torch.zeros(0, 0, 0), persistent=False)       # for aux_loss
+    self._harmoniser = Harmoniser(k * float(fs) / float(N))
 
   @property
   def n_params(self):
@@ -299,6 +378,7 @@ class StftSynth(BaseSynth):
     if not self._streaming:
       self._last_mag = mag
     mag = self._apply_spectral(mag, spectral_roll, spectral_stretch, spectral_warp)
+    mag = self._harmoniser(mag, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
     if limit_components > 0.0:
       mag = mag * self._limit_mask(mag, limit_components, limit_mode)
     B, K, T = mag.shape
