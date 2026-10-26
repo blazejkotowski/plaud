@@ -59,17 +59,16 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("reseed_pending", torch.zeros(1))
 
   def _style(self, xy: torch.Tensor) -> torch.Tensor:
-    u = (torch.clamp(xy, -1.0, 1.0) + 1.0) * 0.5                                 # [1, 2] in [0, 1]
+    u = (torch.clamp(xy, -1.0, 1.0) + 1.0) * 0.5                                 # [B, 2] in [0, 1]
     s = self.style_lo + u * (self.style_hi - self.style_lo)
     return self.flow.style_cond(s)
 
   def _start_chunk(self, ctl: torch.Tensor):
-    """New chunk from the controls ctl [1, C] (read once per chunk)."""
+    """New chunk from the controls ctl [B, C] (read once per chunk; CFG and reseed from the first item)."""
     c = self.lfo_in_dim
     self.sc = self._style(ctl[:, c:c + 2])
-    temp = float(ctl[0, c + 2])
-    if temp <= 0.0:
-      temp = 1.0
+    temp = ctl[:, c + 2].view(-1, 1, 1)
+    temp = torch.where(temp > 0.0, temp, torch.ones_like(temp))
     self.cfg = ctl[0, c + 3:c + 4].clone()
     if float(self.cfg[0]) <= 0.0:
       self.cfg = torch.ones(1, device=ctl.device)
@@ -96,11 +95,11 @@ class FlowPriorWrapper(torch.nn.Module):
         mask = torch.cat([torch.ones_like(x[:, :1, :P]), torch.zeros_like(x[:, :1, P:])], -1)
       else:
         x = torch.cat([(1.0 - t) * self.x0[..., :P] + t * self.past[..., :P], x[..., P:]], -1)
-    tt = torch.full((1,), t, device=x.device)
+    tt = torch.full((x.shape[0],), t, device=x.device)
     v = self.flow(x, tt, self.sc, known, mask)
     g = float(self.cfg[0])
     if g != 1.0:
-      vu = self.flow(x, tt, self.flow.null_style, known, mask)
+      vu = self.flow(x, tt, self.flow.null_style.expand(x.shape[0], -1), known, mask)
       v = vu + g * (v - vu)
     self.x = x + v / float(S)
     self.k = self.k + 1.0
@@ -124,14 +123,26 @@ class FlowPriorWrapper(torch.nn.Module):
 
   @torch.jit.export
   def reset_state(self):
-    self.primed = torch.zeros(1, device=self.past.device)
-    self.has_past = torch.zeros(1, device=self.past.device)
-    self.ready = torch.zeros(1, self.D, 0, device=self.past.device)
+    self._reset(1)
+
+  def _reset(self, B: int):
+    dev = self.past.device
+    W = self.context + self.hop
+    self.primed = torch.zeros(1, device=dev)
+    self.has_past = torch.zeros(1, device=dev)
+    self.past = torch.zeros(B, self.D, self.context, device=dev)
+    self.x0 = torch.zeros(B, self.D, W, device=dev)
+    self.x = torch.zeros(B, self.D, W, device=dev)
+    self.ready = torch.zeros(B, self.D, 0, device=dev)
+    self.smooth = torch.zeros(B, self.D, 1, device=dev)
 
   def forward(self, x: torch.Tensor) -> torch.Tensor:
     n = int(x.shape[-1])
+    B = int(x.shape[0])
     if n == 0:
-      return torch.zeros(1, self.D, 0, device=x.device)
+      return torch.zeros(B, self.D, 0, device=x.device)
+    if self.past.shape[0] != B:
+      self._reset(B)
     ctl = x[:, :, 0]                                                             # [1, C], read at chunk starts
     c = self.lfo_in_dim
     trig = float(x[0, c + 5].max())
@@ -175,3 +186,23 @@ class FlowPriorWrapper(torch.nn.Module):
     else:
       self.smooth = y[..., -1:].clone()
     return y
+
+
+def build_wrapper(path: str, steps: int = 24, hop: int = 128, context: int = 256, xfade: int = 16,
+                  n_styles: int = 256) -> FlowPriorWrapper:
+  """A FlowPriorWrapper from a train_flow.py checkpoint (on the CPU); the pad's style range is the 5-95% range of the
+  styles of n_styles held-out windows of the checkpoint's control cache."""
+  from experiments.prior_flow.train_flow import Windows
+  ck = torch.load(path, weights_only=False, map_location="cpu")
+  fa = ck["args"]
+  flow = FlowPrior(dim=len(ck["mean"]), channels=fa["channels"], n_blocks=fa["n_blocks"], dilation_cycle=fa["dilation_cycle"],
+                   style_dim=fa["style_dim"], prefix_cond=bool(fa.get("prefix_cond", 0))).eval()
+  flow.load_state_dict(ck["model"])
+  c = torch.load(fa["cache"], weights_only=False)
+  va = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "val")
+  g = torch.Generator().manual_seed(0)
+  with torch.no_grad():
+    S = torch.cat([flow.encode_style(va.batch(64, g)) for _ in range(max(1, n_styles // 64))])
+  lo, hi = torch.quantile(S, 0.05, 0), torch.quantile(S, 0.95, 0)
+  return FlowPriorWrapper(flow, ck["mean"], ck["std"], lo, hi, int(ck["n_features"]), hop=hop, context=context,
+                          steps=steps, xfade=xfade)

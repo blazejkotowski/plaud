@@ -1150,3 +1150,10 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   Streamed (wrapper, 64 ch, 24 steps, buffer 512): seams drone 1.30 / 1.13 / 0.91 / 1.00, percussion 1.09 / 1.03 / 1.02 /
   1.02; 13.9% of real time; stats as before (percussion std -0.11..-0.29 log2, onsets 8.0/s vs 9.2, spread 8.9 vs 10.6
   dB). Page v26: streamed passages added to the flow section.
+- nn~ export: cli/export.py --flow_prior CKPT [--flow_steps 24] registers "prior" from FlowPriorWrapper (build_wrapper
+  in flow_stream.py) with the discrete prior's style layout: LFO 1-4, Style X, Style Y, Temperature, Style CFG,
+  Smoothing, Reseed Trigger -> the decode inputs (features + latents). The wrapper is batched (nn_tilde's test call is
+  batch 4) and reset after registration. experiments/prior_flow/stream_export.py: prior -> decode one buffer at a time,
+  1 thread, pad moved at 8 s. drone e449 + drone_c64 / percussion e394 + percussion_c64 (results/*_flow.ts): buffer 512
+  prior 14.1% + decode 10.3%, worst call 6.7 / 5.6 ms (62 / 52% of a buffer); 1024 13.8 + 6.6%; 2048 13.5 + 4.9%; all
+  finite. Page v27: the export's own output for both.

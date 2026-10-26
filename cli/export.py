@@ -18,6 +18,7 @@ from ddsp.interfaces import ControlField, ControlSpace
 import torch
 from ddsp.prior import Prior, PriorDiscrete
 from ddsp.prior.kv_infer import KVCachedPrior
+from ddsp.prior.flow_stream import FlowPriorWrapper, build_wrapper
 from ddsp.latent_compressor import LatentCompressor
 
 # torch>=2.6 checkpoint-load compatibility (Colab). See ddsp/checkpoint_compat.py.
@@ -175,7 +176,21 @@ class ScriptedDDSP(nn_tilde.Module):
       self.reset_encoder()   # the registration's test call ran through the stream state
 
     if not isinstance(self.prior_model, FakePrior):
-      if isinstance(self.prior_model, PriorDiscreteWrapper):
+      if isinstance(self.prior_model, FlowPriorWrapper):
+        # The flow prior (ddsp/prior/flow_stream.py) keeps the discrete prior's style layout, so patches carry over.
+        labels = [f'(signal) LFO {i}' for i in range(1, int(self.prior_model.lfo_in_dim) + 1)]
+        labels += ['(signal) Style X', '(signal) Style Y', '(signal) Temperature', '(signal) Style CFG',
+                   '(signal) Smoothing', '(signal) Reseed Trigger']
+        self.register_method(
+          "prior",
+          in_channels=int(self.prior_model.prior_in_channels),
+          in_ratio=self._nn_decode_ratio,
+          out_channels=total_params,
+          out_ratio=self.pretrained.resampling_factor,
+          input_labels=labels,
+        )
+        self.prior_model.reset_state()   # the registration's test call ran through the stream state
+      elif isinstance(self.prior_model, PriorDiscreteWrapper):
         # New layout: [LFO control envelope | normalised 2-D territory map | temperature].
         use_terr = bool(self.prior_model.use_terr_map)
         use_style = bool(self.prior_model.use_style)
@@ -1369,6 +1384,9 @@ if __name__ == '__main__':
   parser.add_argument('--no_postnet', dest='no_postnet', action='store_true', default=False,
                       help='Do not attach a post-net even if one exists under --config.')
   parser.add_argument('--synth_set', default='', help="synth attributes to override, e.g. '_phase_mode=3' (StftSynth hybrid phase)")
+  parser.add_argument('--flow_prior', type=str, default=None,
+                      help="flow prior checkpoint (experiments/prior_flow/train_flow.py): the 'prior' method streams it")
+  parser.add_argument('--flow_steps', type=int, default=24, help='flow prior: Euler steps per chunk')
   parser.add_argument('--no_prior', dest='no_prior', action='store_true', default=False,
                       help='Export the synth with a FakePrior (no prior trained yet, e.g. to test a new synth)')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
@@ -1524,6 +1542,10 @@ if __name__ == '__main__':
                                  decode_lookahead=int(_disc.get('decode_lookahead', 2)),
                                  style_table=style_table,
                                  lfo_inputs=int(_disc.get('lfo_inputs', 4)))
+
+  if config.flow_prior:
+    prior = build_wrapper(config.flow_prior, steps=config.flow_steps)
+    print(f"flow prior: {config.flow_prior} ({config.flow_steps} steps, hop {prior.hop}, context {prior.context})")
 
   if format == 'onnx':
     ddsp.eval()
