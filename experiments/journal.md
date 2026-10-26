@@ -1013,3 +1013,9 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   exports and streams (decode 10.7% at 512, finite). Page v21: current-model clips re-encoded level-matched (they
   weren't: +0.2 to +1.2 dB); v22: harbour section (original / current model / universal e349).
 - 06:32 harbour_stft_univ_env5w1 (EnvelopeLoss 1.0 at 5 / 20 / 100 ms), 20 min from the long run.
+- 06:55 harbour_stft_univ_env5w1 (EnvelopeLoss 1.0): 0.0 .64 .92 .14 | 3.8 .46 .91 .12 | 1.6 .72 .97 .09 | 0.1 .70 .99 .09:
+  no gain; loss weights are not the lever for harbour p02's fine envelope.
+- SineBankSynth tonal_off_weight (new, default 0): the tonal loss's off-peak half, oscillators pushed down where the
+  target has no peak (beyond the peak's lobe and +-5 cents) by how far they exceed -10 dB under it. Unit test (tone +
+  noise): tone oscillator still pushed up (-2.0), 1 kHz noise oscillator now pushed down (+0.4; 0.0 without).
+- 06:57 harbour_stft_univ_off (from the long run) and percussion_stft_univ_off (from e394), off-peak term 1.0, 20 min.

@@ -40,13 +40,17 @@ class SineBankSynth(BaseSynth):
     - tonal_median: 1 = a peak is judged against the +-7-bin median instead of the mean: a sine's main lobe no longer
       raises its own reference, while a noise bin needs tonal_db over the median (noisy sets: random noise peaks
       recruit oscillators; 6 dB over the mean passes ~5% of noise maxima)
+    - tonal_off_weight: the tonal loss's other half (0 = off): the oscillators pushed down wherever the target has no
+      peak (beyond +-2 bins and +-tonal_cents of one), by how far they exceed tonal_off_db under the target there.
+      Without it the mixed loss lets the oscillators play noise (harbour's water: 95-99% oscillators), whose attacks
+      are 5 ms ramps of random-phase sines instead of the STFT part's coherent onsets
   Params per control frame: one amplitude per oscillator.
   """
 
   def __init__(self, f_lo: float = 30.0, f_hi: float = 6000.0, step_cents: float = 10.0, seed: int = 0,
                stream_delay: int = -1, tonal_loss_weight: float = 0.0, tonal_ffts: List[int] = [32768, 8192],
                tonal_db: float = 6.0, tonal_range_db: float = 50.0, tonal_cents: float = 5.0, tonal_median: int = 0,
-               fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
+               tonal_off_weight: float = 0.0, tonal_off_db: float = -10.0, fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
                device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     self._hop = int(resampling_factor)
@@ -79,6 +83,8 @@ class SineBankSynth(BaseSynth):
     self._tonal_floor = 10.0 ** (-float(tonal_range_db) / 20.0)
     self._tonal_cents = float(tonal_cents)
     self._tonal_median = int(tonal_median)
+    self.tonal_off_weight = float(tonal_off_weight)
+    self._tonal_off = 10.0 ** (float(tonal_off_db) / 20.0)
     self.register_buffer('_last_y', torch.zeros(0, 0, device='cpu'), persistent=False)   # for aux_loss
 
   @property
@@ -178,7 +184,7 @@ class SineBankSynth(BaseSynth):
   def aux_loss(self, target: torch.Tensor) -> torch.Tensor:
     """The tonal loss (see tonal_loss_weight): log-magnitude L1 of the oscillators' last output against the target
     (target [B, 1, n] or [B, n]) on the target's spectral peaks."""
-    if self.tonal_loss_weight == 0.0 or self._last_y.numel() == 0:
+    if (self.tonal_loss_weight == 0.0 and self.tonal_off_weight == 0.0) or self._last_y.numel() == 0:
       return torch.zeros((), device=target.device)
     x = target.reshape(-1, target.shape[-1]).float()
     y = self._last_y.reshape(-1, self._last_y.shape[-1]).float()
@@ -210,5 +216,13 @@ class SineBankSynth(BaseSynth):
         Op = torch.where((r == rv).view(1, -1, 1), unflat(F.max_pool1d(flat(O), 2 * rv + 1, 1, rv)), Op)
       eps = 1.0e-4 * X.amax(dim=(1, 2), keepdim=True) + 1.0e-6
       m = peak.to(X.dtype)
-      total = total + ((torch.log(Op + eps) - torch.log(X + eps)).abs() * m).sum() / m.sum().clamp(min=1.0)
-    return self.tonal_loss_weight * total / float(len(self._tonal_ffts))
+      total = total + self.tonal_loss_weight * ((torch.log(Op + eps) - torch.log(X + eps)).abs() * m).sum() / m.sum().clamp(min=1.0)
+      if self.tonal_off_weight > 0.0:
+        near = unflat(F.max_pool1d(flat(m), 5, 1, 2))                             # a peak's main lobe
+        for rv in torch.unique(r[band.view(-1)]).tolist():
+          if rv > 2:
+            near = torch.where((r == rv).view(1, -1, 1), torch.maximum(near, unflat(F.max_pool1d(flat(m), 2 * rv + 1, 1, rv))), near)
+        off = (1.0 - near) * band.to(X.dtype) * (X > self._tonal_floor * X.amax(1, keepdim=True)).to(X.dtype)
+        over = F.relu(torch.log(O + eps) - torch.log(self._tonal_off * X + eps))
+        total = total + self.tonal_off_weight * (over * off).sum() / off.sum().clamp(min=1.0)
+    return total / float(len(self._tonal_ffts))
