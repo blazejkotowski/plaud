@@ -1019,3 +1019,9 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   target has no peak (beyond the peak's lobe and +-5 cents) by how far they exceed -10 dB under it. Unit test (tone +
   noise): tone oscillator still pushed up (-2.0), 1 kHz noise oscillator now pushed down (+0.4; 0.0 without).
 - 06:57 harbour_stft_univ_off (from the long run) and percussion_stft_univ_off (from e394), off-peak term 1.0, 20 min.
+- 07:15 Off-peak term 1.0 (20 min): harbour 0.0 .66 .93 .15 | 3.6 .48 .92 .14 | 1.9 .72 .96 .10 | 0.1 .70 .99 .08,
+  oscillators 47 / 99 / 89 / 99% (from 37-99%); percussion - .97 1.00 .60 | 0.0 .97 1.00 .54 | - .96 .99 .58 | - .96 .99 .55.
+  No shift in the split and no metric change: harbour p01 / p03 are dense peaks at 32768 points, not noise to the
+  detector. Off by default; harbour stays at e349. Loss-side tweaks on harbour are at a plateau (5 ms p02 .72).
+- 07:18 From-scratch short tests (final recipe, random init, 20 min): drone_sampled_stft_univ_scratch,
+  percussion_stft_univ_scratch. The other sound sets have no StftSynth model to seed from.
