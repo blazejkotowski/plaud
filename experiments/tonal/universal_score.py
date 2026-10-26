@@ -31,6 +31,9 @@ SETS = {
                   ("tied, no locking", f"{R}/universal_percussion_stft_sharp_t100/avg/{{}}_recon.wav")]),
   "harbour": (f"{S}/harbour_stft_sharp/last_hm1.1/{{}}_orig.wav",
               [("current model", f"{S}/harbour_stft_sharp/last_hm1.1/{{}}_recon.wav")]),
+  # machine halls has no StftSynth model: the factory model (noise-band synth) is the reference
+  "machine": (f"{S}/machine_halls_factory/last/{{}}_orig.wav",
+              [("factory model", f"{S}/machine_halls_factory/last/{{}}_recon.wav")]),
 }
 
 

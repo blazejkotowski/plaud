@@ -1029,3 +1029,8 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   87-100%); percussion - .96 1.00 .58 | 0.7 .96 .99 .55 | - .96 .99 .60 | - .95 .99 .52, oscillators 96-99% (the STFT
   part barely starts from random init), tonal excess 0.2-0.6 dB (no added ringing). The recipe trains from scratch.
 - 07:41 2 h continuations: drone_sampled_stft_univ_scratch_long, percussion_stft_univ_scratch_long.
+- Machine halls prepared (no StftSynth model): 4 eval passages (make_subsets.py --sizes 64 ->
+  /mnt/mariadata/datasets/research/datasize/machine_halls), the factory model rendered on them as the reference
+  (experiments/stft/results/machine_halls_factory/last; deficit 10.1 / 13.5 / 16.3 / 10.7 dB, 100 ms env .97 / .65 /
+  .53 / .95). machine_halls_stft_univ_scratch (final recipe from scratch, EnvelopeLoss 0.3, 20 min) queued after the
+  from-scratch long runs (after.sh -> queue_new.sh).
