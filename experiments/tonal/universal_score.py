@@ -2,7 +2,9 @@
 on percussion, how well the hits survive: 5 ms envelope correlation with the original and onset correlation (positive
 envelope steps), with partial deficit for its pitched content. The current models are the reference.
 
-  python experiments/tonal/universal_score.py
+  python experiments/tonal/universal_score.py [SET:LABEL=PATTERN ...]
+with arguments, only the current model and the given renders (PATTERN with {} for the passage), e.g.
+  drone:seed=experiments/stft/results/drone_sampled_stft_univ/seed/{}_recon.wav
 """
 
 import os
@@ -41,6 +43,16 @@ def mono(p):
 
 
 def main():
+  if len(sys.argv) > 1:
+    extra = {}
+    for a in sys.argv[1:]:
+      k, v = a.split("=", 1); st, label = k.split(":", 1)
+      extra.setdefault(st, []).append((label, v))
+    for st in list(SETS):
+      if st in extra:
+        SETS[st] = (SETS[st][0], SETS[st][1][:1] + extra[st])
+      else:
+        del SETS[st]
   for name, (orig, clips) in SETS.items():
     print(f"== {name}: deficit dB | envelope corr | onset corr, per passage p00-p03")
     for label, pat in clips:

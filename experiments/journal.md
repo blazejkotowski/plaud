@@ -871,3 +871,48 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   Oscillators carry 100 / 78 / 100 / 82% (drone), 79 / 59 / 58 / 38% (percussion: they take the drum tones; hits stay
   sharp by the numbers). Drone p03 envelope corr dropped (.66 vs .78). Page v16: drone and percussion, original /
   current model / universal (fitted, level-matched).
+
+### 2026-10-26 00:30 CET — the universal synth in ddsp, and what the network needs to take the oscillator path
+- User on page v16 (the fitted proof): "it sounds great, I would love it if we could figure out this solution"; and
+  the right question: the proof is a fit, so the challenge is whether a trained model goes the oscillator path.
+- ddsp/synths/sine_bank_synth.py SineBankSynth: the proof's bank (918 oscillators, 10 cents, 30 Hz-6 kHz; equal to
+  universal_fit.Bank to 2e-7 up to its cos phase), levels per frame, linear between; one rotation per oscillator per
+  frame times a fixed [2K, hop] cos/sin table (two matmuls a frame). Streaming keeps phase (float64), last levels and a
+  delay line: stream_delay 512 = the StftSynth 1024's latency, step onset lands 513 samples late vs offline; output is
+  chunk-size invariant (8e-7); scripted streaming costs 0.9% of real time on one thread. Training draws new start
+  phases per chunk. Bends map each oscillator to a source frequency as StftSynth does on bins (stretch +1 octave:
+  95 -> 188 Hz); limit_components via the StftSynth's mask, now a shared function (limit_mask).
+- ddsp/losses/log_sc_loss.py LogSCLoss: the proof's loss (log-L1 + SC, 32768 / 8192 / 2048 / 512 / 128, window-sum
+  units, per-chunk eps, batch SC with a floor). StftSynth.aux_loss returns 0 when its weights are 0.
+- configs/research_stft/{drone_sampled,percussion}_stft_univ.yaml: SineBankSynth + StftSynth 1024 hybrid, tonal_db 100,
+  median gain 1.1, no magnitude loss, LogSCLoss only. experiments/stft/seed_univ.py seeds from the trained StftSynth
+  model (trunk kept; oscillator rows silent, 1e-4 each; STFT rows from the old head, a 2048 head every other bin
+  +3 dB for noise per bin); Adam state kept except the head; LR 1e-4; timer reset.
+- Smokes, drone, 3 min (~9 epochs) on the idle GPU (experiments/stft/univ_split.py: oscillators' energy share):
+  | seed | osc share p00-p03 | deficit p00-p03 |
+  | STFT at its level | 0.0% all | 15.1 17.5 16.6 15.7 |
+  | STFT -10 dB | 0.0% (STFT grew back +6.5 dB) | - |
+  | STFT -20 dB | 0.0% | - |
+  | STFT -40 dB | 24 / 3 / 3 / 48% | 10.6 16.5 15.9 8.7 |
+  Every oscillator went to silence unless the STFT part started nearly silent. Why the fit worked and the network
+  doesn't: where the STFT part plays a partial's energy as random-phase noise, a quieter oscillator changes the mix's
+  magnitude only to second order, under phase noise; the fit moves each frame's level on its own, the network must
+  learn when each oscillator plays (W h + b, zero-init) from that weak signal, and the valleys' consistent "too loud"
+  wins.
+- Fix, as the STFT recipe's own magnitude loss: SineBankSynth.aux_loss, a tonal loss. The oscillators alone vs the
+  target, log-L1 on the target's spectral peaks (6 dB over the +-7-bin mean, within 50 dB of the frame max, 32768 and
+  8192 points), each peak matched by the loudest oscillator output within +-5 cents (the grid is up to half a step
+  off). Unit test: two partials, gradients push the right oscillators up; right levels 5.6 -> 0.28.
+  | tonal loss, 3 min | osc share | deficit | 5 ms env corr |
+  | STFT at its level | 99.8 / 88.8 / 99.9 / 99.9% | 1.4 1.2 1.0 0.1 | .38 .93 .41 .53 |
+  | STFT -20 dB | 99.8 / 87.2 / 100 / 99.9% | 1.3 1.4 2.5 1.6 | .35 .92 .46 .51 |
+  (current model 8.4 3.8 9.7 3.9, env .52 .96 .53 .78; the tied proof 2.2 1.1 1.0 4.6.) The partials are back after
+  3 min; the slow envelope lags (100 ms corr .86-.95 vs the model's .98; level within 1 dB, 5 ms flutter as the
+  original's).
+- Export (--no_prior) and stream_test on the 3 min checkpoint: decode 10.2% / 6.7% / 5.1% / 4.3% of real time at
+  buffers 512-4096 (one thread, + encode 2.8% at 512), finite, level within 0.01 dB of offline.
+- PLANC had been idle since 2026-10-25 20:04: the madv2 queue's release() started planc_queue.sh from a
+  harness-tracked shell and it died with it (machine_halls got SIGTERM at 19:29, no restart in planc_queue.log).
+  release() now starts it with setsid and checks it is alive.
+- 01:08 Short test: queue_univ.sh, drone and percussion seeded at the STFT's own level with the tonal loss, 20 min side
+  by side, then passages, split, scores, export + stream test.

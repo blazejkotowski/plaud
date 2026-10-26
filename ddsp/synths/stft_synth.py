@@ -7,6 +7,46 @@ import torch.nn.functional as F
 from .synths import BaseSynth, register_synth
 
 
+def limit_mask(x: torch.Tensor, limit_components: float, limit_mode: int) -> torch.Tensor:
+  """limit_components: the mask keeping int(N * (1 - limit_components)) of the N components of x [B, N, T]: the loudest
+  (mode 0), evenly spaced (1), the lowest (2), the highest (3), the loudest peaks (4), at random (5)."""
+  N = x.shape[1]
+  k = int(N * (1.0 - limit_components) + 0.5)
+  if k < 1:
+    k = 1
+  if k >= N:
+    return torch.ones(1, 1, 1, device=x.device, dtype=x.dtype)
+  if limit_mode == 1:
+    idx = torch.linspace(0.0, float(N - 1), k, device=x.device).round().long()
+    return torch.zeros(N, device=x.device, dtype=x.dtype).index_fill(0, idx, 1.0).view(1, N, 1)
+  elif limit_mode == 2:
+    m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
+    m[:, :k, :] = 1.0
+    return m
+  elif limit_mode == 3:
+    m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
+    m[:, N - k:, :] = 1.0
+    return m
+  elif limit_mode == 4:
+    a = x.abs()
+    left = torch.zeros_like(a); right = torch.zeros_like(a)
+    left[:, 1:, :] = a[:, :-1, :]
+    right[:, :-1, :] = a[:, 1:, :]
+    is_peak = (a >= left) & (a >= right)
+    score = torch.where(is_peak, a, torch.full_like(a, -1.0))
+    _, idx = torch.topk(score, k, dim=1)
+    m = torch.zeros_like(a)
+    m.scatter_(1, idx, 1.0)
+    return m * is_peak.to(x.dtype)
+  elif limit_mode == 5:
+    return (torch.rand(x.shape[0], N, x.shape[2], device=x.device) < float(k) / float(N)).to(x.dtype)
+  else:
+    _, idx = torch.topk(x.abs(), k, dim=1)
+    m = torch.zeros_like(x)
+    m.scatter_(1, idx, 1.0)
+    return m
+
+
 @register_synth
 class StftSynth(BaseSynth):
   """
@@ -145,41 +185,7 @@ class StftSynth(BaseSynth):
     return a0 + (a1 - a0) * frac
 
   def _limit_mask(self, x: torch.Tensor, limit_components: float, limit_mode: int) -> torch.Tensor:
-    N = x.shape[1]
-    k = int(N * (1.0 - limit_components) + 0.5)
-    if k < 1:
-      k = 1
-    if k >= N:
-      return torch.ones(1, 1, 1, device=x.device, dtype=x.dtype)
-    if limit_mode == 1:
-      idx = torch.linspace(0.0, float(N - 1), k, device=x.device).round().long()
-      return torch.zeros(N, device=x.device, dtype=x.dtype).index_fill(0, idx, 1.0).view(1, N, 1)
-    elif limit_mode == 2:
-      m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
-      m[:, :k, :] = 1.0
-      return m
-    elif limit_mode == 3:
-      m = torch.zeros(1, N, 1, device=x.device, dtype=x.dtype)
-      m[:, N - k:, :] = 1.0
-      return m
-    elif limit_mode == 4:
-      a = x.abs()
-      left = torch.zeros_like(a); right = torch.zeros_like(a)
-      left[:, 1:, :] = a[:, :-1, :]
-      right[:, :-1, :] = a[:, 1:, :]
-      is_peak = (a >= left) & (a >= right)
-      score = torch.where(is_peak, a, torch.full_like(a, -1.0))
-      _, idx = torch.topk(score, k, dim=1)
-      m = torch.zeros_like(a)
-      m.scatter_(1, idx, 1.0)
-      return m * is_peak.to(x.dtype)
-    elif limit_mode == 5:
-      return (torch.rand(x.shape[0], N, x.shape[2], device=x.device) < float(k) / float(N)).to(x.dtype)
-    else:
-      _, idx = torch.topk(x.abs(), k, dim=1)
-      m = torch.zeros_like(x)
-      m.scatter_(1, idx, 1.0)
-      return m
+    return limit_mask(x, limit_components, limit_mode)
 
   def _apply_spectral(self, x: torch.Tensor, spectral_roll: float, spectral_stretch: float,
                       spectral_warp: float) -> torch.Tensor:
@@ -350,6 +356,8 @@ class StftSynth(BaseSynth):
   def aux_loss(self, target: torch.Tensor) -> torch.Tensor:
     """The magnitude loss: log-magnitude L1 + spectral convergence of the last predicted magnitudes against the
     target's STFT (target [B, 1, n] or [B, n])."""
+    if self.mag_loss_weight == 0.0 and self.tex_loss_weight == 0.0:
+      return torch.zeros((), device=target.device)                                # off (universal synth: the audio loss only)
     mag = self._last_mag
     tgt = self.analyse(target.reshape(-1, target.shape[-1]).float())
     T = min(mag.shape[-1], tgt.shape[-1])

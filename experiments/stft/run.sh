@@ -15,8 +15,11 @@ hold() {
   echo "$(date) PLANC stopped"
 }
 release() {
-  pgrep -f "/home/btadeusz/planc_[q]ueue.sh" > /dev/null || { nohup zsh /home/btadeusz/planc_queue.sh >> /home/btadeusz/planc_queue.log 2>&1 &; }
-  echo "$(date) PLANC restarted"
+  # its own session: a queue started from a harness-tracked shell died with that shell (2026-10-25 20:04, PLANC then
+  # sat idle overnight), so check it is still there
+  pgrep -f "/home/btadeusz/planc_[q]ueue.sh" > /dev/null || { setsid nohup zsh /home/btadeusz/planc_queue.sh < /dev/null >> /home/btadeusz/planc_queue.log 2>&1 &; }
+  sleep 5
+  pgrep -f "/home/btadeusz/planc_[q]ueue.sh" > /dev/null && echo "$(date) PLANC restarted" || echo "$(date) PLANC restart FAILED"
 }
 trap 'release; exit 1' INT TERM
 [ -n "$NO_HOLD" ] || hold

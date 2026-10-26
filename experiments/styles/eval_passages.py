@@ -78,7 +78,8 @@ def main():
   for kv in filter(None, args.synth_set.split(",")):
     k, v = kv.split("=")
     for syn in model.synths:
-      setattr(syn, k, type(getattr(syn, k))(float(v)))
+      if hasattr(syn, k):                                                         # a multi-synth model: the synths that have it
+        setattr(syn, k, type(getattr(syn, k))(float(v)))
   if args.bend:
     bends = {k: float(v) for k, v in (b.split("=") for b in args.bend.split(","))}
     synthesize = model._synthesize

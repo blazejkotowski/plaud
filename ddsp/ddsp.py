@@ -1025,7 +1025,8 @@ class DDSP(L.LightningModule):
       # Explicit per-synth routing without introspection
       name = synth.jit_name
 
-      if name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth", "StftSynth"):
+      if name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth", "StftSynth",
+                  "SineBankSynth"):
         audio.append(synth(synth_params, limit_components=limit_components, waveshaping_factor=waveshaping_factor,
                            limit_mode=limit_mode, spectral_roll=spectral_roll,
                            spectral_stretch=spectral_stretch, spectral_warp=spectral_warp,
