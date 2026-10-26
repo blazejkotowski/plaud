@@ -1207,3 +1207,7 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   decimating real ones. Export checks: ode_steps 12 -> prior 7.5% at 512 (24: 14.4%); clock_div 4 changes each control
   every 4th frame (9 of 39), mode 1 only the features. Page v29: clock-divide clips. Re-exported the three models,
   zip + brief (Markdown, doc) updated.
+- User: "I think we want all the controls to be clock-divided, clearly." clock_div now always holds every control;
+  clock_div_mode removed (attribute and wrapper option). Re-exported the three (prior 14.1-14.2% + decode 10.1% at 512
+  with clock_div 8, worst 5.7-5.8 ms, finite); clock_div 4 changes all four controls every 4th frame. Zip, brief
+  (Markdown, doc) updated.
