@@ -1093,3 +1093,16 @@ LatentCompressor + AR-token chain.
   onset rate for the drone (1.1 vs 2.0-2.8/s, real 1.8: hmm, last is closer). Page v23: bends section + flow prior
   section (best, 48 steps), the universal reconstructions below.
 - 10:07 drone_c128, percussion_c128 (128 channels, 3.0M params), drone_lr1e4 (lr 1e-4), 20 min.
+- 10:27 Round 2, 20 min: drone_c128 / percussion_c128 (3.0M params) and drone_lr1e4: val mse floors ~.47 (drone) /
+  .63 (percussion) for every variant (the flow loss's irreducible part); c128 overfits later, lr 1e-4 doesn't in 20 min.
+  Stats close to round 1: percussion_c128 onsets 8.2/s (real 9.2), modulation within ~0.08 per band; drone latents
+  still under-move above 16 Hz.
+- Is the latents' fast motion structure or texture? (randphase.sh; eval_passages.py --ctl-randphase HZ: the phases of
+  the latents' motion above HZ randomised, magnitude spectrum kept.) Drone deficit: above 64 Hz 1.8 / 0.4 / 1.5 / 0.0
+  (as K1), above 16 Hz 4.2 / 0.7 / 3.9 / 0.4, above 4 Hz 4.2 / 1.4 / 3.9 / 0.0, vs 12 dB when decimated. Percussion onsets
+  above 64 Hz .56 .57 .57 .55 (K1 .59 .56 .60 .54), above 16 Hz .32-.50. Mostly texture: the energy of the fast motion
+  matters more than its waveform. 
+- Sampling (drone_lr1e4): 12 -> 48 Euler steps raises every std / step size (96 = 48); streamed generation puts too
+  much of the latents' variance below 1 Hz (dim 2 .31 vs .15 real; one-shot .25); temperature 1.3 matches the latents'
+  modulation spectrum (above 16 Hz .40 / .28 vs .39 / .32) but overshoots step size (+0.9 log2); 1.15 in between
+  (std +0.8 / +0.2 log2 on the latents, step +0.6). Page: drone generated at T 1.0 and 1.15 (48 steps) for the ear.

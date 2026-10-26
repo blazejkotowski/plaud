@@ -45,6 +45,8 @@ def main():
   ap.add_argument("--ctl-decimate", type=int, default=1, help="average the decoder's inputs (features, latents) over K "
                   "control frames and interpolate back: how much control rate a prior has to generate")
   ap.add_argument("--ctl-only", default="", help="with --ctl-decimate: 'features' or 'latents' to decimate only those")
+  ap.add_argument("--ctl-randphase", type=float, default=0.0, help="randomise the phases of the latents' motion above "
+                  "this many Hz (same magnitude spectrum): is the fast motion structure or texture?")
   args = ap.parse_args()
 
   cfg = OmegaConf.load(args.config)
@@ -94,6 +96,16 @@ def main():
       return torch.nn.functional.interpolate(y, size=x.shape[1], mode="linear", align_corners=False).transpose(1, 2)
     fwd = model.decoder.forward
     model.decoder.forward = lambda f, z: fwd(f if args.ctl_only == "latents" else lp(f), z if args.ctl_only == "features" else lp(z))
+  if args.ctl_randphase > 0:
+    rate = fs / rf
+    def rp(z):                                                                    # [B, T, D]
+      Z = torch.fft.rfft(z - z.mean(1, keepdim=True), dim=1)
+      f = torch.fft.rfftfreq(z.shape[1], 1 / rate).to(z.device).view(1, -1, 1)
+      ph = torch.exp(1j * 2 * math.pi * torch.rand(Z.shape, device=z.device))
+      Z = torch.where(f > args.ctl_randphase, Z * ph, Z)
+      return torch.fft.irfft(Z, n=z.shape[1], dim=1) + z.mean(1, keepdim=True)
+    fwd2 = model.decoder.forward
+    model.decoder.forward = lambda f, z: fwd2(f, rp(z))
   if model.encoder is not None:
     model.encoder.reparametrize = lambda mean, scale: (mean, torch.tensor(0.0, device=mean.device))
   data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=int(fs * float(cfg.audio.chunk_duration_s)),
