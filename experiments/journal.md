@@ -1170,3 +1170,9 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   windows (the last 5% of each file: fades and endings), the real reference from training windows. Page: harbour added.
 - Interface brief for the plugin designer: Claude Docs "PLAUD flow-prior models: interface brief". Zip of the two exports
   in ~/Downloads/plaud_flow_prior_2026-10-26.zip.
+- harbour_flow.ts exported (e349 + harbour_c64): buffer 512 prior 14.6% + decode 11.4%, one worst call 14.0 ms (132%
+  of a buffer; measured while stats renders were running), 1024: 13.9 + 7.0%, finite. Added to the Downloads zip with
+  the interface brief as Markdown.
+- Style source check (stream_flow.py --style-split train vs val, 4 passages each): harbour loudness mean -0.69 vs -0.83
+  real std, onsets 1.7 vs 6.3/s (real 4.0), flux 45 vs 60 (real 46); drone / percussion shift differently per sample.
+  Four styles per run are too few to separate style choice from the model: the next stats use more passages.

@@ -31,6 +31,8 @@ def main():
   ap.add_argument("--hop", type=int, default=128); ap.add_argument("--context", type=int, default=256)
   ap.add_argument("--temperature", type=float, default=1.0); ap.add_argument("--cfg", type=float, default=1.0)
   ap.add_argument("--xfade", type=int, default=16)
+  ap.add_argument("--style-split", default="val", help="where the passages' styles come from: 'val' (the last 5% of each "
+                  "file) or 'train'")
   a = ap.parse_args()
   torch.set_num_threads(1)
   ck = torch.load(a.flow, weights_only=False, map_location="cpu")
@@ -44,6 +46,10 @@ def main():
   with torch.no_grad():
     S = torch.cat([flow.encode_style(va.batch(64, g)) for _ in range(4)])
   lo, hi = torch.quantile(S, 0.05, 0), torch.quantile(S, 0.95, 0)
+  if a.style_split == "train":
+    tr = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "train")
+    with torch.no_grad():
+      S = torch.cat([flow.encode_style(tr.batch(64, g)) for _ in range(4)])
   w = FlowPriorWrapper(flow, ck["mean"], ck["std"], lo, hi, int(ck["n_features"]), hop=a.hop, context=a.context,
                        steps=a.steps, xfade=a.xfade)
   w = torch.jit.script(w)
