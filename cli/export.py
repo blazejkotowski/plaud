@@ -129,6 +129,12 @@ class ScriptedDDSP(nn_tilde.Module):
     # Tonal / noisy balance: -1 only the noisy synths, 0 as trained, +1 only the tonal ones (oscillators), loudness kept
     # (DDSP._synthesize). Inert on models with only one kind of synth.
     self.register_attribute("tonal_balance", 0.0)
+    # Flow prior (inert on other priors): Euler steps per chunk (CPU vs detail; ~0.6% of a core per step at buffer
+    # 512, applied from the next chunk), and clock divide: the generated controls held for clock_div frames (1 = off;
+    # one frame = resampling_factor samples), all of them (clock_div_mode 0) or the features only (1).
+    self.register_attribute("ode_steps", float(getattr(prior_model, "steps", 24)))
+    self.register_attribute("clock_div", 1.0)
+    self.register_attribute("clock_div_mode", 0.0)
     # Post-net strength: 0 = raw synth (post-net bypassed), 1 = fully transformed. Default on.
     self.register_attribute("postnet_mix", 1.0 if self.has_stage2 else 0.0)
 
@@ -460,6 +466,7 @@ class ScriptedDDSP(nn_tilde.Module):
 
   @torch.jit.export
   def prior(self, x: torch.Tensor):
+    self.prior_model.set_options(int(self.ode_steps[0]), int(self.clock_div[0]), int(self.clock_div_mode[0]))
     return self.prior_model(x)
 
   @torch.jit.export
@@ -680,6 +687,33 @@ class ScriptedDDSP(nn_tilde.Module):
     return 0
 
   @torch.jit.export
+  def get_ode_steps(self) -> float:
+    return self.ode_steps[0]
+
+  @torch.jit.export
+  def set_ode_steps(self, value: float):
+    self.ode_steps = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_clock_div(self) -> float:
+    return self.clock_div[0]
+
+  @torch.jit.export
+  def set_clock_div(self, value: float):
+    self.clock_div = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_clock_div_mode(self) -> float:
+    return self.clock_div_mode[0]
+
+  @torch.jit.export
+  def set_clock_div_mode(self, value: float):
+    self.clock_div_mode = (value, )
+    return 0
+
+  @torch.jit.export
   def get_tonal_balance(self) -> float:
     return self.tonal_balance[0]
 
@@ -699,6 +733,11 @@ class ScriptedDDSP(nn_tilde.Module):
 
 
 class FakePrior(torch.nn.Module):
+  @torch.jit.export
+  def set_options(self, steps: int, clock_div: int, clock_div_mode: int):
+    """Flow-prior options (ScriptedDDSP's ode_steps / clock_div attributes); no-op here."""
+    pass
+
   def forward(self, x: torch.Tensor):
     return torch.zeros_like(x)
 
@@ -743,6 +782,11 @@ class PriorWrapper(torch.nn.Module):
       self.prior_buffer[:, self.current_buffer_len:self.current_buffer_len+seq_len, :] = x
       self.current_buffer_len += seq_len
 
+
+  @torch.jit.export
+  def set_options(self, steps: int, clock_div: int, clock_div_mode: int):
+    """Flow-prior options (ScriptedDDSP's ode_steps / clock_div attributes); no-op here."""
+    pass
 
   def forward(self, x: torch.Tensor) -> torch.Tensor:
     """
@@ -1107,6 +1151,11 @@ class PriorDiscreteWrapper(torch.nn.Module):
       self._pending_context_uncond.copy_(hu[:, -1, :])
     self._current_len.fill_(1)
     self._emit_idx.fill_(1)
+
+  @torch.jit.export
+  def set_options(self, steps: int, clock_div: int, clock_div_mode: int):
+    """Flow-prior options (ScriptedDDSP's ode_steps / clock_div attributes); no-op here."""
+    pass
 
   def forward(self, x: torch.Tensor) -> torch.Tensor:
     steps = int(x.shape[-1])

@@ -30,6 +30,9 @@ class FlowPriorWrapper(torch.nn.Module):
     self.hop = int(hop)
     self.context = int(context)
     self.steps = int(steps)
+    self.next_steps = int(steps)                                                 # ode_steps, taken at the next chunk
+    self.clock_div = 1
+    self.clock_div_mode = 0
     self.xfade = int(xfade)
     self.register_buffer("ramp", torch.linspace(0.0, 1.0, self.xfade + 2)[1:-1].view(1, 1, -1))
     self.n_features = int(n_features)
@@ -57,14 +60,25 @@ class FlowPriorWrapper(torch.nn.Module):
     self.register_buffer("primed", torch.zeros(1))
     self.register_buffer("reseed_prev", torch.zeros(1))
     self.register_buffer("reseed_pending", torch.zeros(1))
+    # clock divide: the held output frame and the clock's phase (frames since the last hold), across calls
+    self.register_buffer("held", torch.zeros(1, self.D, 1))
+    self.register_buffer("clock_phase", torch.zeros(1))
 
   def _style(self, xy: torch.Tensor) -> torch.Tensor:
     u = torch.clamp(xy, 0.0, 1.0)                                               # [B, 2], the discrete prior's [0, 1] pad
     s = self.style_lo + u * (self.style_hi - self.style_lo)
     return self.flow.style_cond(s)
 
+  @torch.jit.export
+  def set_options(self, steps: int, clock_div: int, clock_div_mode: int):
+    """ode_steps (from the next chunk; 1..64), clock divide (frames, 1 = off) and its mode (0 all controls, 1 features)."""
+    self.next_steps = max(1, min(int(steps), 64))
+    self.clock_div = max(1, int(clock_div))
+    self.clock_div_mode = int(clock_div_mode)
+
   def _start_chunk(self, ctl: torch.Tensor):
     """New chunk from the controls ctl [B, C] (read once per chunk; CFG and reseed from the first item)."""
+    self.steps = self.next_steps
     c = self.lfo_in_dim
     self.sc = self._style(ctl[:, c:c + 2])
     temp = ctl[:, c + 2].view(-1, 1, 1)
@@ -135,6 +149,8 @@ class FlowPriorWrapper(torch.nn.Module):
     self.x = torch.zeros(B, self.D, W, device=dev)
     self.ready = torch.zeros(B, self.D, 0, device=dev)
     self.smooth = torch.zeros(B, self.D, 1, device=dev)
+    self.held = torch.zeros(B, self.D, 1, device=dev)
+    self.clock_phase = torch.zeros(1, device=dev)
 
   def forward(self, x: torch.Tensor) -> torch.Tensor:
     n = int(x.shape[-1])
@@ -172,7 +188,18 @@ class FlowPriorWrapper(torch.nn.Module):
       self._start_chunk(ctl)
     out = self.ready[..., :n]
     self.ready = self.ready[..., n:]
-    y = out * self.std + self.mean                                               # [1, D, n]
+    y = out * self.std + self.mean                                               # [B, D, n]
+    if self.clock_div > 1:
+      # sample-and-hold every clock_div frames, the clock running on across calls
+      lim = self.D if self.clock_div_mode == 0 else self.n_features
+      ph = int(self.clock_phase[0])
+      cols = []
+      for i in range(n):
+        if (ph + i) % self.clock_div == 0:
+          self.held = y[:, :, i:i + 1].clone()
+        cols.append(torch.cat([self.held[:, :lim], y[:, lim:, i:i + 1]], 1))
+      y = torch.cat(cols, -1)
+      self.clock_phase = torch.full((1,), float((ph + n) % self.clock_div), device=y.device)
     a = float(torch.clamp(x[0, c + 4].mean(), 0.0, 0.95))
     if a > 0.0 and self.n_features > 0:
       f = y[:, :self.n_features]

@@ -1195,3 +1195,15 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   peaks there; generation.prior = "flow" marks flow models. Percussion map: noisiness and percussiveness rise toward
   the lower left where most files sit; loudness / onset grids patchier (one render per cell). Re-exported the three
   (prior 14.0-14.1% + decode 10.1% at 512, worst 5.7 ms, finite); zip and brief (Markdown + doc) updated.
+- 12:45 drone_pe (latents pre-emphasised a=0.9 before standardising, 64 ch, 20 min; render.py undoes it), 16 passages
+  chunked 384/256 + 16-frame crossfade, 24 steps, vs drone_c64: latents' share above 16 Hz worse (.12+.09 / .12+.09 vs
+  c64 .23+.16 / .22+.16, real .27+.22 / .30+.22; the inverse filter lifts the slow drift), centroid mean +0.72 real std,
+  onsets 1.4 vs 1.8 (real 2.6); but the audio is more tonal: energy in peaks .48 (real .48, c64 .41), flatness .018 (real
+  .007, c64 .021). Mixed; for the ear, not adopted. (tonality.py: the peak / flatness measure as a script.)
+- User: "we should expose ODE steps as well as clock dividing". Attributes on the export (the 10-inlet layout kept):
+  ode_steps (1-64, taken at the next chunk), clock_div (hold the generated controls N frames, clock across calls),
+  clock_div_mode (0 all, 1 features only); set_options on every prior wrapper (no-op but on the flow one). Offline test
+  (clockdiv.py, streamed drone): holding generated controls does not cost tonality (peaks .43-.47 vs .40), unlike
+  decimating real ones. Export checks: ode_steps 12 -> prior 7.5% at 512 (24: 14.4%); clock_div 4 changes each control
+  every 4th frame (9 of 39), mode 1 only the features. Page v29: clock-divide clips. Re-exported the three models,
+  zip + brief (Markdown, doc) updated.

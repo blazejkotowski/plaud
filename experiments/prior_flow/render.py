@@ -71,6 +71,12 @@ def main():
           x = torch.cat([x, y[..., C:]], -1)
       x = x[..., :T]
     ctl = (x[0].t() * std + mean)                                                # [T, D]
+    pa = float(ck.get("preemph", 0.0))
+    if pa > 0:                                                                   # undo the latents' pre-emphasis
+      lat = ctl[:, nf:].clone()
+      for t in range(1, len(lat)):
+        lat[t] = lat[t] + pa * lat[t - 1]
+      ctl = torch.cat([ctl[:, :nf], lat], 1)
     with torch.no_grad():
       p = model.decoder(ctl[None, :, :nf], ctl[None, :, nf:])
       y = model._synthesize(p)[0]

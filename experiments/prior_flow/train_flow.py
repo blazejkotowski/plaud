@@ -88,14 +88,14 @@ def main():
     if step % a.val_every == 0:
       vl = validate()
       ck = dict(model=model.state_dict(), args=vars(a), mean=c["mean"], std=c["std"], n_features=c["n_features"],
-                config=c["config"], ckpt=c["ckpt"], step=step)
+                config=c["config"], ckpt=c["ckpt"], step=step, preemph=c.get("preemph", 0.0))
       torch.save(ck, os.path.join(a.out, "last.pt"))
       if vl < best:
         best = vl; torch.save(ck, os.path.join(a.out, "best.pt"))
       print(f"[flow] step {step} val_mse {vl:.4f} (best {best:.4f})", flush=True)
   vl = validate()
   ck = dict(model=model.state_dict(), args=vars(a), mean=c["mean"], std=c["std"], n_features=c["n_features"],
-            config=c["config"], ckpt=c["ckpt"], step=step)
+            config=c["config"], ckpt=c["ckpt"], step=step, preemph=c.get("preemph", 0.0))
   torch.save(ck, os.path.join(a.out, "last.pt"))
   print(f"[flow] done step {step} val_mse {vl:.4f} -> {a.out}", flush=True)
 
