@@ -1294,3 +1294,11 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   underground onsets 4.8/s (4.9), seams 1.0-1.07. Stereo decode costs ~13.5% (mono ~10.5%): prior + decode ~28% at 512, a bit over the
   goal's ~25% (noted in the READMEs). contact_structure_long / drone_ambient_long run from scratch (continue_from failed on the paths,
   the short tests had only reached e14: CPU scoring and flow trainings next to them slowed them).
+- 23:36 contact_structure_long / drone_ambient_long ended 22:05 (from scratch, 2 h; the GPU idle until 23:40: noted again - the queue
+  needs the next jobs started when one ends). Scores vs the factory model (deficit / 5 ms / 100 ms / onset): contact_structure e169
+  nan .95 .98 .61 | nan .60 .88 .16 | 2.8 .78 .95 .40 | nan .76 .98 .35 (factory nan .88 .94 .38 | nan .50 .91 .04 | 12.6 .18 .49 .08 | nan .52
+  .92 .18), tonal excess 2.0 / 1.4 / 2.4 / 1.9 vs 12.2 / 3.6 / 3.4 / 2.5: better everywhere. drone_ambient e159 4.1 .20 .63 .02 | 4.7 .64
+  .87 .10 | 2.8 .40 .69 .09 | 5.7 .48 .86 .06 (factory 10.9 .37 .71 .03 | 16.9 .69 .96 .01 | 13.2 .48 .83 .00 | 14.6 .52 .80 .02):
+  partials much better, 5 ms / 100 ms envelope behind on passages 1-3 (README issue), tonal excess 3.9 / 1.1 / 4.3 / 1.7 vs 6.4 / 9.3 /
+  10.1 / 6.0. Flow priors started for both; jukebox_jazz_long (2 h from the short test, e13) started 23:38 (continue_from had
+  failed before only from the zsh word-splitting of `set -- $s`).
