@@ -992,3 +992,9 @@ e129 checkpoint (stft_drone_sampled_stft_sharp2048/e129.ckpt) as well as e213.
   (32768 / 8192 points): pure tone 1 / 1 in every mode; white noise 41 / 8 at the default (6 dB over the mean), 20 / 3 at
   median 10 dB, 1 / 0 at median 15 dB, with the tone still caught.
 - 04:36 harbour_stft_univ_med (fresh seed, median 15 dB) vs harbour_stft_univ_cont (the plain run + 20 min), 20 min.
+- 05:00 Harbour A/B (20 min): _med (median 15 dB peaks, fresh) 0.0 .59 .92 .12 | 2.6 .42 .91 .12 | 1.5 .71 .96 .09 |
+  0.4 .70 .99 .09; _cont (plain + 20 min) 0.0 .60 .94 .09 | 3.1 .44 .94 .12 | 1.9 .71 .96 .10 | 0.0 .70 1.00 .08.
+  Oscillators still 37-99% (p01 99%) with median peaks: the tonal loss isn't what sends the water noise to the
+  oscillators; the mixed loss does. No metric gain, the option stays off.
+- 05:03 EnvelopeLoss with a 5 ms term (smooth_ms 5 / 20 / 100), 20 min: harbour_stft_univ_env5 (from _cont),
+  drone_sampled_stft_univ_env5 (from the long run). Target: 5 ms envelope / onsets on harbour p00-p02, drone p03.
