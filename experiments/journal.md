@@ -1176,3 +1176,13 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
 - Style source check (stream_flow.py --style-split train vs val, 4 passages each): harbour loudness mean -0.69 vs -0.83
   real std, onsets 1.7 vs 6.3/s (real 4.0), flux 45 vs 60 (real 46); drone / percussion shift differently per sample.
   Four styles per run are too few to separate style choice from the model: the next stats use more passages.
+- harbour_flow.ts re-measured on an idle CPU: buffer 512 prior 14.0% + decode 10.0%, worst call 5.6 ms (52%).
+- Stats on 16 passages (stats16.sh; streamed 64 ch, 24 steps; styles from held-out vs training windows):
+  drone loudness / centroid / z0 / z1 std log2 -0.10 / -0.31 / -0.59 / -0.34 (val), mean shifts within 0.25 real std,
+  onsets 2.6 / 2.1 vs 2.6, flux 46.7 / 44.4 vs 43.0; percussion std -0.12..-0.24, onsets 7.8 / 7.4 vs 8.4, spread 8.8 vs
+  10.4 dB; harbour loudness mean -0.62 (val styles) vs -0.12 (train styles), onsets 5.2 / 4.0 vs 8.1, spread 3.4 / 2.9
+  vs 2.9 dB. Seams 1.0-1.3 everywhere. The held-out windows (each file's last 5%) skew styles toward endings: the pad's
+  range now comes from training windows (flow_stream.build_wrapper). Common shortfall: the latents' motion above 16 Hz,
+  generated .37-.48 of their variance vs .49-.65 real, every set.
+- Re-exported drone / percussion / harbour _flow.ts with the new pad range: buffer 512 prior 14.0-14.1% + decode
+  10.0-10.2%, worst call 5.6-6.1 ms, finite; zip in ~/Downloads updated.

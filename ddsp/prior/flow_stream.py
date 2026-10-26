@@ -191,7 +191,7 @@ class FlowPriorWrapper(torch.nn.Module):
 def build_wrapper(path: str, steps: int = 24, hop: int = 128, context: int = 256, xfade: int = 16,
                   n_styles: int = 256) -> FlowPriorWrapper:
   """A FlowPriorWrapper from a train_flow.py checkpoint (on the CPU); the pad's style range is the 5-95% range of the
-  styles of n_styles held-out windows of the checkpoint's control cache."""
+  styles of n_styles training windows of the checkpoint's control cache."""
   from experiments.prior_flow.train_flow import Windows
   ck = torch.load(path, weights_only=False, map_location="cpu")
   fa = ck["args"]
@@ -199,7 +199,9 @@ def build_wrapper(path: str, steps: int = 24, hop: int = 128, context: int = 256
                    style_dim=fa["style_dim"], prefix_cond=bool(fa.get("prefix_cond", 0))).eval()
   flow.load_state_dict(ck["model"])
   c = torch.load(fa["cache"], weights_only=False)
-  va = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "val")
+  # training windows: the held-out ones are each file's last 5% (fades, endings), which skewed the pad quiet (harbour
+  # loudness -0.62 vs -0.12 real std over 16 passages)
+  va = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "train")
   g = torch.Generator().manual_seed(0)
   with torch.no_grad():
     S = torch.cat([flow.encode_style(va.batch(64, g)) for _ in range(max(1, n_styles // 64))])
