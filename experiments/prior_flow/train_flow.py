@@ -49,13 +49,14 @@ def main():
   ap.add_argument("--lr", type=float, default=3e-4); ap.add_argument("--style-dropout", type=float, default=0.1)
   ap.add_argument("--kl-weight", type=float, default=1e-2); ap.add_argument("--free-bits", type=float, default=0.5)
   ap.add_argument("--val-every", type=int, default=1000)
+  ap.add_argument("--prefix-cond", type=int, default=0, help="1: train to continue a known prefix (FlowPrior.prefix_cond)")
   a = ap.parse_args()
   dev = "cuda"
   c = torch.load(a.cache, weights_only=False)
   tr = Windows(c["trajs"], c["mean"], c["std"], a.seq_len, "train")
   va = Windows(c["trajs"], c["mean"], c["std"], a.seq_len, "val")
   model = FlowPrior(dim=len(c["mean"]), channels=a.channels, n_blocks=a.n_blocks, dilation_cycle=a.dilation_cycle,
-                    style_dim=a.style_dim).to(dev)
+                    style_dim=a.style_dim, prefix_cond=bool(a.prefix_cond)).to(dev)
   print(f"[flow] {sum(p.numel() for p in model.parameters()) / 1e6:.2f}M params, receptive field "
         f"{model.receptive_field()} frames, {sum(x.shape[1] for x in tr.x)} train frames", flush=True)
   opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-4)

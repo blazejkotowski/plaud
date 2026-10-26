@@ -1112,3 +1112,30 @@ LatentCompressor + AR-token chain.
   init), so tonal_balance -1 leaves almost nothing on it: e394 (seeded, STFT part playing the noise) stays the model
   for the bends.
 - 10:31 drone_lr1e4_long / percussion_lr1e4_long: flow prior, lr 1e-4, 60 min (PLANC held).
+- Streaming cost (FlowPrior.sample with a clamped prefix, CPU, 1 thread): 256 channels (8.8M) 602 ms per 256 new frames
+  (1.37 s) at 12 steps = 44% of real time; 128 channels 13% (26% at 24 steps); 64 channels 4.5% (9%). Smaller windows
+  cost more per frame (128-frame window, 32 new: 64 ch 21%). One Euler step of the 64-channel field on a 512-frame
+  window is ~5 ms, so an export can pipeline the ODE: one step every few nn~ calls on the next chunk while the finished
+  one plays (latency one chunk), no spike above a 512-sample buffer. 10:36 drone_c64 / percussion_c64 (64 channels, lr
+  1e-4, 20 min) next to the 1 h runs.
+
+## 2026-10-26 Goal: PLANC-style flow prior (user's /goal, replacing the universal-synth goal)
+Stage 1: generated passages sound like the set, control/audio stats close to real, long passages without seams.
+Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~15% CPU at buffer 512, other sets.
+- ddsp/prior/flow_stream.py FlowPriorWrapper: chunks of `hop` new frames, each a context+hop window with the past
+  clamped; the ODE pipelined (the next chunk integrated a few Euler steps per call while the finished one plays,
+  latency one chunk; first chunk at reset). Inlets LFO 1-4 (inert), Style X/Y (onto the 5-95% range of held-out windows'
+  styles), Temperature, CFG, Smoothing (one-pole on the features), Reseed (rising edge: next chunk without the past).
+  experiments/prior_flow/stream_flow.py: the wrapper TorchScripted, called per buffer on 1 thread, decoded offline.
+  Cost, 64-channel field, hop 128 / context 256 / 12 steps, buffer 512 (2 frames per call): mean 1.08 ms per call =
+  10% of real time, one step (~4 ms) every ~5 calls, worst steady call 4.4 ms (41% of a buffer); one 205 ms call right
+  after loading (TorchScript warm-up) and the priming chunk at reset. 256 channels: 69%, too heavy.
+- 64 channels (1.27M params, lr 1e-4, 20 min) is as good as 256: percussion at 48 steps std -0.19 / -0.17 / -0.19 /
+  -0.24 log2, onsets 7.4/s, spread 9.4 dB; drone the same latent shortfall as every size (not capacity).
+  Streamed through FlowPriorWrapper (hop 128, buffer 512): 12 steps 7.2% of real time, 24 steps 13.9%, stats like
+  offline (percussion 24 steps: std -0.12..-0.26, onsets 7.8/s, spread 9.1 dB). Seams: frame-step at chunk starts /
+  inside, per dim (loudness, centroid, z0, z1): drone 4.1 / 6.2 / 1.2 / 1.5, percussion 5.9 / 3.2 / 1.7 / 1.7 (offline
+  windows of 256 alike: 2.5-5.0): the clamped prefix alone doesn't join the features.
+- FlowPrior prefix_cond: the field gets [x_t, known * mask, mask]; training draws a prefix of T/8..7T/8 frames for 75% of
+  windows (given exactly in x_t) and puts the loss on the other frames only. Wrapper and sample() feed the past that way.
+  Smoke: streams, 11.7% of real time at 12 steps. Short tests drone_pc / percussion_pc (64 ch, lr 1e-4, 20 min).

@@ -8,6 +8,10 @@ Rectified flow: straight path x_t = (1-t)x0 + t x1, x0~N(0,I), x1 = data; target
 x0 -> x1 at inference. Conditioning is a continuous per-window style (a small VAE over the window itself, 2-D =
 the XY pad); a learnable null style gives classifier-free guidance. `sample` can clamp a known prefix (the
 inpainting constraint on the flow path), which is how a stream continues its own past without seams.
+
+prefix_cond: the field also sees the known prefix and its mask as inputs ([x_t, known * mask, mask]), trained on
+random prefix lengths (prefix_prob of the windows) with the loss on the unknown frames only, so continuing a past is
+learned rather than imposed: the clamp alone left seams (loudness steps 4-6x the inside ones at chunk starts).
 """
 import math
 from typing import Dict, Optional, Tuple
@@ -67,11 +71,12 @@ class FiLMResBlock(nn.Module):
 
 class FlowPrior(nn.Module):
   def __init__(self, dim: int = 4, channels: int = 256, n_blocks: int = 16, dilation_cycle: int = 8,
-               style_dim: int = 2, cond_dim: int = 256, t_dim: int = 128):
+               style_dim: int = 2, cond_dim: int = 256, t_dim: int = 128, prefix_cond: bool = False):
     super().__init__()
     self.dim = int(dim)
     self.style_dim = int(style_dim)
-    self.in_proj = nn.Conv1d(dim, channels, 1)
+    self.prefix_cond = bool(prefix_cond)
+    self.in_proj = nn.Conv1d(2 * dim + 1 if self.prefix_cond else dim, channels, 1)
     self.t_emb = SinusoidalTimeEmb(t_dim)
     self.t_mlp = nn.Sequential(nn.Linear(t_dim, cond_dim), nn.SiLU(), nn.Linear(cond_dim, cond_dim))
     self.style_enc = StyleEncoder(dim, style_dim)
@@ -90,16 +95,23 @@ class FlowPrior(nn.Module):
   def style_cond(self, s: torch.Tensor) -> torch.Tensor:
     return self.style_proj(s)
 
-  def forward(self, x: torch.Tensor, t: torch.Tensor, style_c: torch.Tensor) -> torch.Tensor:
-    """x [B, D, T], t [B], style_c [B, cond_dim] (projected style or null) -> velocity [B, D, T]."""
+  def forward(self, x: torch.Tensor, t: torch.Tensor, style_c: torch.Tensor,
+              known: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """x [B, D, T], t [B], style_c [B, cond_dim] (projected style or null) -> velocity [B, D, T]; with prefix_cond,
+    known [B, D, T] (values where mask [B, 1, T] is 1)."""
     cond = self.t_mlp(self.t_emb(t)) + style_c
+    if self.prefix_cond:
+      if known is None or mask is None:
+        known = torch.zeros_like(x)
+        mask = torch.zeros_like(x[:, :1])
+      x = torch.cat([x, known * mask, mask], 1)
     h = self.in_proj(x)
     for blk in self.blocks:
       h = blk(h, cond)
     return self.out_proj(h)
 
   def flow_loss(self, x1: torch.Tensor, style_dropout: float = 0.1, kl_weight: float = 1e-2,
-                free_bits: float = 0.5) -> Tuple[torch.Tensor, Dict[str, float]]:
+                free_bits: float = 0.5, prefix_prob: float = 0.75) -> Tuple[torch.Tensor, Dict[str, float]]:
     b = x1.shape[0]
     mu, logvar = self.style_enc(x1)
     s = mu + torch.randn_like(mu) * torch.exp(0.5 * logvar)
@@ -109,7 +121,16 @@ class FlowPrior(nn.Module):
     x0 = torch.randn_like(x1)
     t = torch.rand(b, device=x1.device)
     xt = (1 - t[:, None, None]) * x0 + t[:, None, None] * x1
-    mse = F.mse_loss(self.forward(xt, t, sc), x1 - x0)
+    if self.prefix_cond:
+      T = x1.shape[-1]
+      P = torch.randint(T // 8, T - T // 8, (b, 1, 1), device=x1.device)
+      P = torch.where(torch.rand(b, 1, 1, device=x1.device) < prefix_prob, P, torch.zeros_like(P))
+      mask = (torch.arange(T, device=x1.device).view(1, 1, T) < P).to(x1.dtype)        # [B, 1, T]
+      xt = mask * x1 + (1 - mask) * xt                                                # the known frames are given
+      err = (self.forward(xt, t, sc, x1, mask) - (x1 - x0)) ** 2 * (1 - mask)
+      mse = err.sum() / ((1 - mask).sum() * x1.shape[1]).clamp(min=1.0)
+    else:
+      mse = F.mse_loss(self.forward(xt, t, sc), x1 - x0)
     # free bits: no KL penalty below free_bits nats per style dimension (no posterior collapse)
     kl_d = (-0.5 * (1 + logvar - mu.pow(2) - logvar.exp())).mean(0)
     loss = mse + kl_weight * torch.clamp(kl_d, min=free_bits).sum()
@@ -126,14 +147,19 @@ class FlowPrior(nn.Module):
     x0 = torch.randn(b, self.dim, T, device=style.device) * temperature
     x = x0
     P = 0 if prefix is None else prefix.shape[-1]
+    known = None
+    mask = None
+    if P > 0 and self.prefix_cond:
+      known = torch.cat([prefix, torch.zeros_like(x0[..., P:])], -1)
+      mask = torch.zeros_like(x0[:, :1]); mask[..., :P] = 1.0
     for i in range(steps):
       t = i / steps
       if P > 0:
-        x = torch.cat([(1 - t) * x0[..., :P] + t * prefix, x[..., P:]], -1)
+        x = torch.cat([prefix if self.prefix_cond else (1 - t) * x0[..., :P] + t * prefix, x[..., P:]], -1)
       tt = torch.full((b,), t, device=style.device)
-      v = self.forward(x, tt, sc)
+      v = self.forward(x, tt, sc, known, mask)
       if cfg != 1.0:
-        vu = self.forward(x, tt, null)
+        vu = self.forward(x, tt, null, known, mask)
         v = vu + cfg * (v - vu)
       x = x + v / steps
     if P > 0:

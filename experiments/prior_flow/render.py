@@ -39,7 +39,7 @@ def main():
   fa = ck["args"]
   mean, std = ck["mean"].to(dev), ck["std"].to(dev)
   flow = FlowPrior(dim=len(mean), channels=fa["channels"], n_blocks=fa["n_blocks"], dilation_cycle=fa["dilation_cycle"],
-                   style_dim=fa["style_dim"]).to(dev).eval()
+                   style_dim=fa["style_dim"], prefix_cond=bool(fa.get("prefix_cond", 0))).to(dev).eval()
   flow.load_state_dict(ck["model"])
   cfg = OmegaConf.load(ck["config"])
   fs, rf = int(cfg.audio.fs), int(cfg.model.resampling_factor)

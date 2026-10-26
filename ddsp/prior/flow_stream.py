@@ -1,0 +1,169 @@
+"""Streaming wrapper for the flow prior (flow_prior.py): nn~'s "prior" method, the PriorDiscreteWrapper's inlet layout.
+
+The flow generates chunks of `hop` new control frames, each a window of `context + hop` frames whose first `context`
+frames are clamped to the trajectory already played (FlowPrior.sample's prefix: no seams). The ODE is PIPELINED: while
+one finished chunk plays out, the next is integrated a few Euler steps per call (as many as keep it ahead of the
+playhead), so no single call costs a whole ODE; latency is one chunk. The first chunk is integrated at reset (once).
+
+Inlets (x: [1, C, n], one value per control frame): LFO 1..lfo_in_dim (inert: the flow has no LFO conditioning; kept
+for a stable layout), Style X, Style Y (in [-1, 1], mapped onto the range of the training windows' styles), Temperature
+(the scale of the starting noise; 0 -> 1), Style CFG (1 = off), Smoothing (one-pole low-pass on the output features,
+0 = off .. 0.95), Reseed Trigger (rising edge > 0.5: the next chunk starts without the past, a fresh phrase). Every
+control is read at the start of a chunk. Output: [1, D, n] de-standardised controls, what decode() takes.
+"""
+from typing import List
+
+import torch
+
+from ddsp.prior.flow_prior import FlowPrior
+
+
+class FlowPriorWrapper(torch.nn.Module):
+  def __init__(self, flow: FlowPrior, mean: torch.Tensor, std: torch.Tensor, style_lo: torch.Tensor,
+               style_hi: torch.Tensor, n_features: int, hop: int = 128, context: int = 256, steps: int = 12,
+               lfo_inputs: int = 4):
+    super().__init__()
+    self.flow = flow
+    self.D = int(flow.dim)
+    self.hop = int(hop)
+    self.context = int(context)
+    self.steps = int(steps)
+    self.n_features = int(n_features)
+    self.lfo_in_dim = int(lfo_inputs)
+    self.prior_in_channels = self.lfo_in_dim + 2 + 1 + 1 + 1 + 1
+    self.register_buffer("mean", mean.reshape(1, -1, 1).float())
+    self.register_buffer("std", std.reshape(1, -1, 1).float())
+    self.register_buffer("style_lo", style_lo.reshape(1, -1).float())
+    self.register_buffer("style_hi", style_hi.reshape(1, -1).float())
+    W = self.context + self.hop
+    # the trajectory played so far (standardised, last `context` frames) and whether it exists yet
+    self.register_buffer("past", torch.zeros(1, self.D, self.context))
+    self.register_buffer("has_past", torch.zeros(1))
+    # the chunk being integrated: its noise, its state, its step index, its conditioning
+    self.register_buffer("x0", torch.zeros(1, self.D, W))
+    self.register_buffer("x", torch.zeros(1, self.D, W))
+    self.register_buffer("k", torch.zeros(1))
+    self.register_buffer("work_prefix", torch.zeros(1))
+    self.register_buffer("sc", torch.zeros(1, flow.null_style.shape[1]))
+    self.register_buffer("cfg", torch.ones(1))
+    # frames ready to play (standardised) and the smoothing state
+    self.register_buffer("ready", torch.zeros(1, self.D, 0))
+    self.register_buffer("smooth", torch.zeros(1, self.D, 1))
+    self.register_buffer("primed", torch.zeros(1))
+    self.register_buffer("reseed_prev", torch.zeros(1))
+    self.register_buffer("reseed_pending", torch.zeros(1))
+
+  def _style(self, xy: torch.Tensor) -> torch.Tensor:
+    u = (torch.clamp(xy, -1.0, 1.0) + 1.0) * 0.5                                 # [1, 2] in [0, 1]
+    s = self.style_lo + u * (self.style_hi - self.style_lo)
+    return self.flow.style_cond(s)
+
+  def _start_chunk(self, ctl: torch.Tensor):
+    """New chunk from the controls ctl [1, C] (read once per chunk)."""
+    c = self.lfo_in_dim
+    self.sc = self._style(ctl[:, c:c + 2])
+    temp = float(ctl[0, c + 2])
+    if temp <= 0.0:
+      temp = 1.0
+    self.cfg = ctl[0, c + 3:c + 4].clone()
+    if float(self.cfg[0]) <= 0.0:
+      self.cfg = torch.ones(1, device=ctl.device)
+    self.x0 = torch.randn_like(self.x0) * temp
+    self.x = self.x0.clone()
+    self.k = torch.zeros(1, device=ctl.device)
+    self.work_prefix = self.has_past.clone()
+    if float(self.reseed_pending[0]) > 0.5:
+      self.work_prefix = torch.zeros(1, device=ctl.device)
+      self.reseed_pending = torch.zeros(1, device=ctl.device)
+
+  def _step(self):
+    S = self.steps
+    i = int(self.k[0])
+    t = float(i) / float(S)
+    P = self.context
+    x = self.x
+    known = torch.zeros_like(x)
+    mask = torch.zeros_like(x[:, :1])
+    if float(self.work_prefix[0]) > 0.5:
+      if self.flow.prefix_cond:
+        x = torch.cat([self.past, x[..., P:]], -1)
+        known = torch.cat([self.past, torch.zeros_like(x[..., P:])], -1)
+        mask = torch.cat([torch.ones_like(x[:, :1, :P]), torch.zeros_like(x[:, :1, P:])], -1)
+      else:
+        x = torch.cat([(1.0 - t) * self.x0[..., :P] + t * self.past, x[..., P:]], -1)
+    tt = torch.full((1,), t, device=x.device)
+    v = self.flow(x, tt, self.sc, known, mask)
+    g = float(self.cfg[0])
+    if g != 1.0:
+      vu = self.flow(x, tt, self.flow.null_style, known, mask)
+      v = vu + g * (v - vu)
+    self.x = x + v / float(S)
+    self.k = self.k + 1.0
+
+  def _finish_chunk(self):
+    P = self.context
+    x = self.x
+    if float(self.work_prefix[0]) > 0.5:
+      new = x[..., P:]
+      traj = torch.cat([self.past, new], -1)
+    else:
+      # a fresh phrase: the whole window is new; play its last `hop` frames after its first `context`
+      new = x[..., P:]
+      traj = x
+    self.ready = torch.cat([self.ready, new], -1)
+    self.past = traj[..., -P:]
+    self.has_past = torch.ones(1, device=x.device)
+
+  @torch.jit.export
+  def reset_state(self):
+    self.primed = torch.zeros(1, device=self.past.device)
+    self.has_past = torch.zeros(1, device=self.past.device)
+    self.ready = torch.zeros(1, self.D, 0, device=self.past.device)
+
+  def forward(self, x: torch.Tensor) -> torch.Tensor:
+    n = int(x.shape[-1])
+    if n == 0:
+      return torch.zeros(1, self.D, 0, device=x.device)
+    ctl = x[:, :, 0]                                                             # [1, C], read at chunk starts
+    c = self.lfo_in_dim
+    trig = float(x[0, c + 5].max())
+    if trig > 0.5 and float(self.reseed_prev[0]) <= 0.5:
+      self.reseed_pending = torch.ones(1, device=x.device)
+    self.reseed_prev = x[0, c + 5, -1:].clone()
+    if float(self.primed[0]) < 0.5:
+      # prime: one chunk integrated now (a one-off cost), the next one started
+      self._start_chunk(ctl)
+      while int(self.k[0]) < self.steps:
+        self._step()
+      self._finish_chunk()
+      self._start_chunk(ctl)
+      self.primed = torch.ones(1, device=x.device)
+    # integrate as many steps as keep the next chunk ready before `ready` runs out
+    while self.ready.shape[-1] < n:
+      while int(self.k[0]) < self.steps:
+        self._step()
+      self._finish_chunk()
+      self._start_chunk(ctl)
+    left_after = self.ready.shape[-1] - n                                         # frames still buffered after this call
+    target = self.steps - (left_after * self.steps) // self.hop                   # steps due by now
+    while int(self.k[0]) < min(target, self.steps):
+      self._step()
+    if int(self.k[0]) >= self.steps:
+      self._finish_chunk()
+      self._start_chunk(ctl)
+    out = self.ready[..., :n]
+    self.ready = self.ready[..., n:]
+    y = out * self.std + self.mean                                               # [1, D, n]
+    a = float(torch.clamp(x[0, c + 4].mean(), 0.0, 0.95))
+    if a > 0.0 and self.n_features > 0:
+      f = y[:, :self.n_features]
+      sm = torch.empty_like(f)
+      cur = self.smooth[:, :self.n_features, 0]
+      for i in range(n):
+        cur = a * cur + (1.0 - a) * f[:, :, i]
+        sm[:, :, i] = cur
+      self.smooth[:, :self.n_features, 0] = cur
+      y = torch.cat([sm, y[:, self.n_features:]], 1)
+    else:
+      self.smooth = y[..., -1:].clone()
+    return y
