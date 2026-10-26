@@ -3,7 +3,8 @@ on percussion, how well the hits survive: 5 ms envelope correlation with the ori
 envelope steps), with partial deficit for its pitched content. The current models are the reference.
 
   python experiments/tonal/universal_score.py [SET:LABEL=PATTERN ...]
-with arguments, only the current model and the given renders (PATTERN with {} for the passage), e.g.
+with arguments, only the current model and the given renders (PATTERN with {} for the passage); a set not in the table (the
+factory sets) needs SET:orig=PATTERN, and its first other clip is its reference. e.g.
   drone:seed=experiments/stft/results/drone_sampled_stft_univ/seed/{}_recon.wav
 """
 
@@ -53,6 +54,13 @@ def main():
     for a in sys.argv[1:]:
       k, v = a.split("=", 1); st, label = k.split(":", 1)
       extra.setdefault(st, []).append((label, v))
+    # a set not in the table (the factory sets): the clip labelled "orig" is the original, the rest are scored against it
+    for st, items in extra.items():
+      if st not in SETS:
+        o = [v for l, v in items if l == "orig"]
+        assert o, f"set {st}: pass {st}:orig=PATTERN for the original passages"
+        SETS[st] = (o[0], [(l, v) for l, v in items if l != "orig"][:1])
+        extra[st] = [(l, v) for l, v in items if l != "orig"][1:]
     for st in list(SETS):
       if st in extra:
         SETS[st] = (SETS[st][0], SETS[st][1][:1] + extra[st])

@@ -1,0 +1,31 @@
+{
+ "set": "underground",
+ "fs": 48000,
+ "excerpt_s": 16.0,
+ "sizes": [
+  64
+ ],
+ "seed": 0,
+ "excerpts": [
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/underground/audio/430984.wav",
+   "start": 4320000,
+   "rms_db": -26.0
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/underground/audio/640941.wav",
+   "start": 7104000,
+   "rms_db": -27.2
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/underground/audio/570350.wav",
+   "start": 2784000,
+   "rms_db": -27.4
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/underground/audio/213891.wav",
+   "start": 5184000,
+   "rms_db": -26.3
+  }
+ ]
+}

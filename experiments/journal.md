@@ -1211,3 +1211,19 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   clock_div_mode removed (attribute and wrapper option). Re-exported the three (prior 14.1-14.2% + decode 10.1% at 512
   with clock_div 8, worst 5.7-5.8 ms, finite); clock_div 4 changes all four controls every 4th frame. Zip, brief
   (Markdown, doc) updated.
+
+## 2026-10-26 Factory set with the universal synth + flow prior (user's /goal, order: machine_halls, underground,
+## contact_structure, drone_ambient, jukebox_jazz; drone_sampled / percussion / harbour already trained)
+- Packed the three finished models: ~/Downloads/plaud_univ_flow/01_drone_sampled.zip, 02_percussion.zip, 03_harbour.zip
+  (export, JSON, terrain PNG, README with scores / CPU / issues, credits). They are MONO (trained before the stereo
+  factory4 data came into it); the five new ones are STEREO as configs/factory4 (n_channels 2, factory_stereo data).
+- factory4's stereo models were never trained here (no training/stereo): the reference for each set is its mono factory
+  model (factory1-3 config, noise-band synth, hop 128), rendered on the set's 4 eval passages
+  (experiments/factory_univ/ref_render.sh; excerpts from make_subsets.py --sizes 64, stereo paths in
+  experiments/factory_univ/excerpts/).
+- Pipeline in experiments/factory_univ/: make_config.py (configs/factory_univ/NN_set[_long].yaml from the from-scratch
+  recipe, 20 min / 2 h, silence regulariser off + RandomMute 0.1 as factory4), train.sh (PLANC held), curve.sh (render every
+  checkpoint, universal_score.py with SET:orig=..., tonal_excess.py), flow.sh (cache, 20 min flow, 16 real / streamed
+  passages, stats / seams / tonality), export.sh (--flow_prior, stream_export.py), pack.sh. continue_from.py takes
+  CONFIG_DIR / CONFIG_STEM / OUT_DIR env; universal_score.py scores sets outside its table.
+- 12:50 machine_halls short test (04_machine_halls, stereo, 20 min); stereo trains at ~2.5 epochs/min.

@@ -3,7 +3,9 @@ checkpoint callbacks reset so the new config's max_time counts from here, and th
 in the hyperparameters.
 
   python experiments/stft/continue_from.py SRC.ckpt RUN
-writes training/research/synth/stft_RUN/last.ckpt (refuses to overwrite).
+writes training/research/synth/stft_RUN/last.ckpt (refuses to overwrite). Env CONFIG_DIR (default configs/research_stft),
+OUT_DIR (default training/research/synth/stft_) and CONFIG_STEM (default RUN) point it at other runs, e.g. the factory set:
+CONFIG_DIR=configs/factory_univ CONFIG_STEM=04_machine_halls_long OUT_DIR=training/factory_univ/synth/ ... SRC.ckpt machine_halls_long
 """
 
 import os
@@ -17,8 +19,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 def main():
   src, run = sys.argv[1], sys.argv[2]
-  cfg = OmegaConf.load(os.path.join(ROOT, f"configs/research_stft/{run}.yaml"))
-  out = os.path.join(ROOT, f"training/research/synth/stft_{run}/last.ckpt")
+  cfg_dir = os.environ.get("CONFIG_DIR", "configs/research_stft")
+  cfg = OmegaConf.load(os.path.join(ROOT, cfg_dir, f"{os.environ.get('CONFIG_STEM', run)}.yaml"))
+  out = os.path.join(ROOT, os.environ.get("OUT_DIR", "training/research/synth/stft_") + run, "last.ckpt")
   assert not os.path.exists(out), f"{out} exists"
   c = torch.load(src, map_location="cpu", weights_only=False)
   c["callbacks"] = {k: v for k, v in c["callbacks"].items() if not k.startswith("ModelCheckpoint")}

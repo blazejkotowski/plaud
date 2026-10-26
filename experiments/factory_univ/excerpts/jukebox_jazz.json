@@ -1,0 +1,31 @@
+{
+ "set": "jukebox_jazz",
+ "fs": 48000,
+ "excerpt_s": 16.0,
+ "sizes": [
+  64
+ ],
+ "seed": 0,
+ "excerpts": [
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/Dixieland-jass-band-one-step_jukebox-186256_001_00-01-01.wav",
+   "start": 96000,
+   "rms_db": -19.6
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/That-flying-rag_jukebox-131075_002_00-00-30.wav",
+   "start": 0,
+   "rms_db": -20.0
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/La-veeda_jukebox-36059_002_00-00-11.wav",
+   "start": 288000,
+   "rms_db": -20.3
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/jukebox_jazz/audio/Desert-dreams_jukebox-36064_001_00-01-31.wav",
+   "start": 384000,
+   "rms_db": -20.1
+  }
+ ]
+}

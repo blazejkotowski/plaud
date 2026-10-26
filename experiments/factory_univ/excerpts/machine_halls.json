@@ -1,0 +1,31 @@
+{
+ "set": "machine_halls",
+ "fs": 48000,
+ "excerpt_s": 16.0,
+ "sizes": [
+  64
+ ],
+ "seed": 0,
+ "excerpts": [
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/machine_halls/audio/417547.wav",
+   "start": 3840000,
+   "rms_db": -26.0
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/machine_halls/audio/588361.wav",
+   "start": 3264000,
+   "rms_db": -26.1
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/machine_halls/audio/537769.wav",
+   "start": 5856000,
+   "rms_db": -26.0
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/machine_halls/audio/209219.wav",
+   "start": 864000,
+   "rms_db": -25.7
+  }
+ ]
+}

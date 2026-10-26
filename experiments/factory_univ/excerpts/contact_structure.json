@@ -1,0 +1,31 @@
+{
+ "set": "contact_structure",
+ "fs": 48000,
+ "excerpt_s": 16.0,
+ "sizes": [
+  64
+ ],
+ "seed": 0,
+ "excerpts": [
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/contact_structure/audio/337669.wav",
+   "start": 4032000,
+   "rms_db": -27.8
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/contact_structure/audio/169105.wav",
+   "start": 4704000,
+   "rms_db": -25.8
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/contact_structure/audio/432062.wav",
+   "start": 3936000,
+   "rms_db": -28.1
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/contact_structure/audio/195487.wav",
+   "start": 1536000,
+   "rms_db": -40.3
+  }
+ ]
+}

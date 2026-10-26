@@ -1,0 +1,31 @@
+{
+ "set": "drone_ambient",
+ "fs": 48000,
+ "excerpt_s": 16.0,
+ "sizes": [
+  64
+ ],
+ "seed": 0,
+ "excerpts": [
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/drone_ambient/audio/ambient-sound-creepy__ambientmusic.wav",
+   "start": 1344000,
+   "rms_db": -25.9
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/drone_ambient/audio/emptycity-background-music__EmptyCity.wav",
+   "start": 3456000,
+   "rms_db": -27.0
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/drone_ambient/audio/stranger-synth-retro-ambient-soundtrack__retro_soundtrack01.wav",
+   "start": 5568000,
+   "rms_db": -25.7
+  },
+  {
+   "file": "/mnt/mariadata/datasets/factory_stereo/drone_ambient/audio/rakish__rakish.wav",
+   "start": 2400000,
+   "rms_db": -25.7
+  }
+ ]
+}
