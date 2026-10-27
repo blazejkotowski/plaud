@@ -23,7 +23,7 @@ class Windows:
     self.x = []
     for tr in trajs:
       n_val = max(seq_len, int(len(tr) * val_frac))
-      part = tr[:-n_val] if split == "train" else tr[-n_val:]
+      part = tr if split == "all" else (tr[:-n_val] if split == "train" else tr[-n_val:])
       if len(part) >= seq_len:
         self.x.append(((part - mean) / std).t().contiguous())                  # [D, T]
     w = torch.tensor([float(x.shape[1] - seq_len + 1) for x in self.x])

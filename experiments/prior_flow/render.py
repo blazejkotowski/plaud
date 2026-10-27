@@ -50,7 +50,7 @@ def main():
   W = a.window or fa["seq_len"]; C = a.context or W // 2
   T = int(a.seconds * fs / rf)
   c = torch.load(fa["cache"], weights_only=False)
-  va = Windows(c["trajs"], c["mean"], c["std"], T, "train") if a.real else Windows(c["trajs"], c["mean"], c["std"], W, "val")
+  va = Windows(c["trajs"], c["mean"], c["std"], T, "all") if a.real else Windows(c["trajs"], c["mean"], c["std"], W, "val")
   g = torch.Generator().manual_seed(a.seed); torch.manual_seed(a.seed)
   os.makedirs(a.out, exist_ok=True)
   nf = int(ck["n_features"])

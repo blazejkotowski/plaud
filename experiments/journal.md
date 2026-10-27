@@ -1307,3 +1307,8 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   flow: onsets 6.7/s (7.4), loudness spread 3.1 dB (4.6), energy in peaks .30 (real .41). jukebox_jazz_long e194 vs the factory model
   (deficit / 5 ms / 100 ms / onset): nan .70 .91 .13 | 0.1 .86 .96 .20 | 3.9 .85 .94 .24 | 9.6 .75 .91 .05 (factory nan .64 .89 .06 | 0.1 .78 .93
   .06 | 2.8 .72 .88 .01 | 14.7 .66 .90 .02); tonal excess 3.1 / 1.0 / 1.0 / 3.5 vs 11.7 / 11.8 / 12.4 / 12.5 dB. Picked e194; flow started.
+- 10:57 (27 Oct) contact_structure, drone_ambient and jukebox_jazz exported and zipped (06-08): re-measured on a quiet machine, buffer 512
+  prior 14.2-14.4% + decode 12.9-13.2%, worst call 6.0-6.2 ms, finite at 1024 / 2048 (the 12-16 ms worst calls first seen came with
+  an export, scoring and a flow training running). jukebox_jazz flow: onsets 1.3/s (real 1.6), seams 1.0-1.13; render.py --real now
+  uses every window of a file (split "all"): jukebox's files are ~28 s, the 16 s real windows had no room beside the held-out tail.
+  All eight factory models are packed in ~/Downloads/plaud_univ_flow/ (01-08). Not done: the listening-page clips for 04-08.
