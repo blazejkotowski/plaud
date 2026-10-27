@@ -1302,3 +1302,8 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   partials much better, 5 ms / 100 ms envelope behind on passages 1-3 (README issue), tonal excess 3.9 / 1.1 / 4.3 / 1.7 vs 6.4 / 9.3 /
   10.1 / 6.0. Flow priors started for both; jukebox_jazz_long (2 h from the short test, e13) started 23:38 (continue_from had
   failed before only from the zsh word-splitting of `set -- $s`).
+- 09:15 (27 Oct) idle again from 00:00 (06 / 07 flow done) and 01:37 (jukebox_jazz_long done): nothing runs between my turns, so the queue
+  only advances when I am called. contact_structure flow: onsets 7.7/s (real 8.9), seams 1.14-1.15 (loudness, centroid); drone_ambient
+  flow: onsets 6.7/s (7.4), loudness spread 3.1 dB (4.6), energy in peaks .30 (real .41). jukebox_jazz_long e194 vs the factory model
+  (deficit / 5 ms / 100 ms / onset): nan .70 .91 .13 | 0.1 .86 .96 .20 | 3.9 .85 .94 .24 | 9.6 .75 .91 .05 (factory nan .64 .89 .06 | 0.1 .78 .93
+  .06 | 2.8 .72 .88 .01 | 14.7 .66 .90 .02); tonal excess 3.1 / 1.0 / 1.0 / 3.5 vs 11.7 / 11.8 / 12.4 / 12.5 dB. Picked e194; flow started.
