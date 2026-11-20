@@ -268,10 +268,12 @@ class Decoder(nn.Module):
     self.template_feature = template_feature
     self.template_k = template_k
     self.template_below = template_below
-    n_tab = template_tables if template_feature >= 0 else 1
-    L = template_below + template_k + 1 if template_feature >= 0 else 2
-    self.template = nn.Parameter(torch.zeros(n_tab, L))
-    self.template_mix = nn.Linear(self.hidden_size, n_tab)
+    if template_feature >= 0:
+      self.template = nn.Parameter(torch.zeros(template_tables, template_below + template_k + 1))
+      self.template_mix = nn.Linear(self.hidden_size, template_tables)
+    else:  # off: nothing in the state dict, so existing checkpoints load unchanged (placeholders keep TorchScript happy)
+      self.register_buffer('template', torch.zeros(1, 2), persistent=False)
+      self.template_mix = nn.Identity()
     fs_ = torch.ones(max(n_features, 1))
     if template_feature >= 0:
       fs_[template_feature] = 1.0 / float(max(template_k, 1))
