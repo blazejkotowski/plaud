@@ -38,8 +38,9 @@ class RefinedPitchExtractor(BaseExtractor):
     a = audio.unsqueeze(0) if squeeze else audio
     out = []
     for row in a.detach().cpu().numpy():
-      # explicit device: training sets CUDA as the default device while the dataset's features live on the audio's
-      s = torch.tensor(self._track(row, fs), dtype=torch.float32, device=audio.device)
+      # on the CPU, as LibrosaFeatureExtractor (the dataset concatenates the features before moving them; training sets
+      # CUDA as the default device, so the device must be explicit)
+      s = torch.tensor(self._track(row, fs), dtype=torch.float32, device='cpu')
       out.append(F.interpolate(s.view(1, 1, -1), size=row.shape[-1], mode='linear', align_corners=False).view(-1, 1))
     res = torch.stack(out)
     return res[0] if squeeze else res
