@@ -85,7 +85,7 @@ def main():
   cfg_path, out = sys.argv[1], sys.argv[2]
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
-             beta='0.001', act_bank_db='-60', act_res_db='-80')
+             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -110,6 +110,9 @@ def main():
   feat_ctl = F.interpolate(feats.T[None], size=T, mode='linear', align_corners=False)[0]   # [F, T]
   t_data = time.perf_counter() - t_all
   model = build_model(cfg, cs, dev).to(dev)
+  if opt['init']:  # polish (plan 4.6): start from a regression checkpoint
+    model.load_state_dict(torch.load(opt['init'], map_location=dev, weights_only=False)['state_dict'])
+  audio_w, regress_w = float(opt['audio_w']), float(opt['regress_w'])
   K = model.synths[0].n_params
   t0 = time.perf_counter()
   bank, res = extract_corpus(audio, fs, hop, K, tkw)
@@ -118,6 +121,7 @@ def main():
         f'({N / fs / t_extract:.0f}x real time)', flush=True)
   bank, res, feat_ctl, audio = bank.to(dev), res.to(dev), feat_ctl.to(dev), audio.to(dev)
   params = list(model.encoder.parameters()) + list(model.decoder.parameters()) if model.encoder is not None else list(model.decoder.parameters())
+  # (the synths have no trainable parameters in the universal synth)
   optim = torch.optim.Adam(params, lr=float(opt['lr']))
   minutes = float(opt['minutes']); save_at = sorted(float(v) for v in opt['save_at'].split(','))
   B, Tc = int(opt['batch']), n // hop
@@ -152,8 +156,12 @@ def main():
     p = p.reshape(B, -1, p.shape[-1])
     Tm = min(Tm, p.shape[-1])
     beta = float(opt['beta']) * min(1.0, el / (0.5 * minutes))
-    loss = balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar) \
+    loss = regress_w * (balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar)) \
         + model._KLD_WEIGHT * beta * kld
+    if audio_w > 0.0:  # PLAUD's own reconstruction loss (its loss list + the synths' aux losses) through the synths
+      y = model._synthesize(p.reshape(B, 1, -1, p.shape[-1]))
+      Ny = min(y.shape[-1], x.shape[-1])
+      loss = loss + audio_w * model._reconstruction_loss(y[..., :Ny].float(), x[..., :Ny].float())
     optim.zero_grad(set_to_none=True); loss.backward()
     torch.nn.utils.clip_grad_norm_(params, 1.0); optim.step()
     hist.append(float(loss)); step += 1
