@@ -137,6 +137,7 @@ class DDSP(L.LightningModule):
                decoder_temporal_stride: int = 1,
                transient_gate: str = "",
                template_feature: str = "",
+               template_feature_index: int = -1,
                template_tables: int = 4,
                template_below: int = 120,
                transient_synth: int = -1,
@@ -299,6 +300,12 @@ class DDSP(L.LightningModule):
       self.hparams['transient_gate_index'] = gate_index
 
     ## Decoder to predict the amplitudes of the noise bands
+    # the template's f0 column: by name, or the stored index (export rebuilds the control space with generic names)
+    template_index = -1
+    if template_feature:
+      template_index = self._feature_index(control_space, template_feature)
+      if template_index < 0:
+        template_index = int(template_feature_index)
     self.decoder = Decoder(
       n_params=self._total_synth_params,
       latent_size=max(self.latent_size, 1) + self.style_dim,
@@ -312,13 +319,14 @@ class DDSP(L.LightningModule):
       gate_start=sum(s.n_params for s in list(self.synths)[:transient_synth]) if transient_synth >= 0 else 0,
       # a synth may gate only its first params (ClickSynth: the amplitude, not position and colour)
       gate_count=int(getattr(self.synths[transient_synth], 'gated_params', self.synths[transient_synth].n_params)) if transient_synth >= 0 else 0,
-      template_feature=self._feature_index(control_space, template_feature) if template_feature else -1,
+      template_feature=template_index,
       template_k=int(self.synths[0].n_params) if template_feature else 0,
       template_tables=int(template_tables),
       template_below=int(template_below),
     )
     if template_feature:
       assert self.decoder.template_feature >= 0, f"template feature '{template_feature}' not in the control space"
+      self.hparams['template_feature_index'] = self.decoder.template_feature
     if transient_gate:
       assert transient_synth >= 0 and self.decoder.gate_feature >= 0, f"transient gate '{transient_gate}' needs a feature and a synth"
 
