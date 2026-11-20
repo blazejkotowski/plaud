@@ -323,21 +323,27 @@ class Decoder(nn.Module):
     # Pass through the output layer -> [batch_size, n_signal, n_channels * n_params]
     logits = self.output_params(x)
     if self.template_feature >= 0:
+      # oscillator k reads table index j = k - s_t + template_below. Per frame that is a contiguous slice of the table,
+      # so the table (zero-padded by K on the left: indices under 0 contribute nothing) is unfolded into its slices and
+      # each frame picks two neighbouring slices by its integer shift (linear interpolation between them). Gathering
+      # whole rows keeps the backward a row-wise index_add (a per-element gather backward is an atomic scatter into a
+      # ~1000-entry table: 1.3 s per step at batch 24 on the GPU). Same values as a per-element lookup except at the one
+      # oscillator straddling index 0, which now fades into the zero padding instead of being cut (continuous in f0).
       K = self.template_k
-      L = self.template.shape[1]
-      j = torch.arange(K, device=x.device, dtype=x.dtype).view(1, 1, K) - s_t.unsqueeze(-1) + float(self.template_below)
-      inside = ((j >= 0.0) & (j <= float(L - 1))).to(x.dtype)
-      j = torch.clamp(j, 0.0, float(L - 1) - 1.0e-4)
-      j0 = torch.floor(j)
-      fr = j - j0
-      j0l = j0.long()
+      M, L = self.template.shape[0], self.template.shape[1]
+      padded = torch.cat([torch.zeros(M, K, device=x.device, dtype=x.dtype), self.template.to(x.dtype)], 1)   # [M, K + L]
+      unf = padded.unfold(1, K, 1)                                             # [M, L + 1, K]: slice i = padded[i:i + K]
+      start = float(self.template_below + K) - s_t                             # padded index of oscillator 0
+      start = torch.clamp(start, 0.0, float(L) - 1.0e-4)
+      i0 = torch.floor(start)
+      fr = (start - i0).unsqueeze(-1)
+      i0l = i0.long()
       w = torch.softmax(self.template_mix(x), dim=-1)                         # [B, T, M]
-      add = torch.zeros_like(j)
-      for m in range(self.template.shape[0]):
-        tab = self.template[m]
-        v = tab[j0l] * (1.0 - fr) + tab[j0l + 1] * fr
-        add = add + v * w[:, :, m:m + 1]
-      add = add * inside
+      add = torch.zeros(x.shape[0], x.shape[1], K, device=x.device, dtype=x.dtype)
+      for m in range(M):
+        a0 = unf[m][i0l]                                                       # [B, T, K]
+        a1 = unf[m][i0l + 1]
+        add = add + (a0 + (a1 - a0) * fr) * w[:, :, m:m + 1]
       parts = []
       for c in range(self.n_channels):
         o = c * self.n_params
