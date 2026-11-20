@@ -92,7 +92,7 @@ def main():
     if k in opt:
       opt[k] = v
     else:
-      tkw[k] = float(v)
+      tkw[k] = int(v) if k in ('n_long', 'n_short', 'n_fft_res', 'med_bins', 'harm_min_peaks') else float(v)
   dev = opt['device']; torch.manual_seed(int(opt['seed']))
   if dev == 'cpu':
     torch.set_num_threads(int(opt['threads']))
