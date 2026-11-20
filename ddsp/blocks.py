@@ -209,7 +209,11 @@ class Decoder(nn.Module):
                streaming: bool = False,
                gate_feature: int = -1,
                gate_start: int = 0,
-               gate_count: int = 0):
+               gate_count: int = 0,
+               template_feature: int = -1,
+               template_k: int = 0,
+               template_tables: int = 4,
+               template_below: int = 120):
     """
     Arguments:
       - n_params: int, the number of synthesis parameters (per channel)
@@ -255,6 +259,24 @@ class Decoder(nn.Module):
     # Output layer predicting per-channel synth parameters (n_channels sets of n_params)
     self.output_params = nn.Linear(self.hidden_size, n_channels * n_params)
 
+    # Shifted template (sinres 2026-11-20): the first template_k params (a SineBankSynth's oscillators on a uniform
+    # log grid) get, before the output sigmoid, envelope + template(k - s_t): s_t is feature column template_feature,
+    # f0 in oscillator units (RefinedPitchExtractor, scale 1); the template is template_tables learned 1-D tables over
+    # the relative index (template_below oscillators under f0 up to the top of the bank), shifted by linear
+    # interpolation (a fractional shift = the two-oscillator balance) and mixed by a softmax of the decoder state.
+    # The column enters the MLPs scaled by 1 / template_k. -1 = off (the plain decoder).
+    self.template_feature = template_feature
+    self.template_k = template_k
+    self.template_below = template_below
+    n_tab = template_tables if template_feature >= 0 else 1
+    L = template_below + template_k + 1 if template_feature >= 0 else 2
+    self.template = nn.Parameter(torch.zeros(n_tab, L))
+    self.template_mix = nn.Linear(self.hidden_size, n_tab)
+    fs_ = torch.ones(max(n_features, 1))
+    if template_feature >= 0:
+      fs_[template_feature] = 1.0 / float(max(template_k, 1))
+    self.register_buffer('_feat_scale', fs_, persistent=False)
+
 
   def forward(self, features: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     """
@@ -274,6 +296,10 @@ class Decoder(nn.Module):
     if self.temporal_stride > 1:
       z = z[:, ::self.temporal_stride, :]
       features = features[:, ::self.temporal_stride, :]
+
+    s_t = features[:, :, max(self.template_feature, 0)]                      # f0 in oscillator units (template)
+    if self.template_feature >= 0:
+      features = features * self._feat_scale
 
     # Pass latents through the input MLP
     z_transformed = self.input_latent_bottleneck(z)
@@ -295,7 +321,30 @@ class Decoder(nn.Module):
     x = self.inter_mlp(x)
 
     # Pass through the output layer -> [batch_size, n_signal, n_channels * n_params]
-    output = _scaled_sigmoid(self.output_params(x))
+    logits = self.output_params(x)
+    if self.template_feature >= 0:
+      K = self.template_k
+      L = self.template.shape[1]
+      j = torch.arange(K, device=x.device, dtype=x.dtype).view(1, 1, K) - s_t.unsqueeze(-1) + float(self.template_below)
+      inside = ((j >= 0.0) & (j <= float(L - 1))).to(x.dtype)
+      j = torch.clamp(j, 0.0, float(L - 1) - 1.0e-4)
+      j0 = torch.floor(j)
+      fr = j - j0
+      j0l = j0.long()
+      w = torch.softmax(self.template_mix(x), dim=-1)                         # [B, T, M]
+      add = torch.zeros_like(j)
+      for m in range(self.template.shape[0]):
+        tab = self.template[m]
+        v = tab[j0l] * (1.0 - fr) + tab[j0l + 1] * fr
+        add = add + v * w[:, :, m:m + 1]
+      add = add * inside
+      parts = []
+      for c in range(self.n_channels):
+        o = c * self.n_params
+        parts.append(logits[:, :, o:o + K] + add)
+        parts.append(logits[:, :, o + K:o + self.n_params])
+      logits = torch.cat(parts, -1)
+    output = _scaled_sigmoid(logits)
 
     # Upsample back to original temporal resolution. LINEAR interpolation (not zero-order-hold):
     # ZOH holds each GRU output for `temporal_stride` frames, producing a hard param staircase at

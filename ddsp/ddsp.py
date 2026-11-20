@@ -136,6 +136,9 @@ class DDSP(L.LightningModule):
                decoder_gru_layers: int = 1,
                decoder_temporal_stride: int = 1,
                transient_gate: str = "",
+               template_feature: str = "",
+               template_tables: int = 4,
+               template_below: int = 120,
                transient_synth: int = -1,
                transient_gate_index: int = -1,
                capacity: int = 64,
@@ -309,7 +312,13 @@ class DDSP(L.LightningModule):
       gate_start=sum(s.n_params for s in list(self.synths)[:transient_synth]) if transient_synth >= 0 else 0,
       # a synth may gate only its first params (ClickSynth: the amplitude, not position and colour)
       gate_count=int(getattr(self.synths[transient_synth], 'gated_params', self.synths[transient_synth].n_params)) if transient_synth >= 0 else 0,
+      template_feature=self._feature_index(control_space, template_feature) if template_feature else -1,
+      template_k=int(self.synths[0].n_params) if template_feature else 0,
+      template_tables=int(template_tables),
+      template_below=int(template_below),
     )
+    if template_feature:
+      assert self.decoder.template_feature >= 0, f"template feature '{template_feature}' not in the control space"
     if transient_gate:
       assert transient_synth >= 0 and self.decoder.gate_feature >= 0, f"transient gate '{transient_gate}' needs a feature and a synth"
 

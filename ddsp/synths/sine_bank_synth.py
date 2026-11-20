@@ -53,7 +53,9 @@ class SineBankSynth(BaseSynth):
   def __init__(self, f_lo: float = 30.0, f_hi: float = 6000.0, step_cents: float = 10.0, seed: int = 0,
                stream_delay: int = -1, tonal_loss_weight: float = 0.0, tonal_ffts: List[int] = [32768, 8192],
                tonal_db: float = 6.0, tonal_range_db: float = 50.0, tonal_cents: float = 5.0, tonal_median: int = 0,
-               tonal_off_weight: float = 0.0, tonal_off_db: float = -10.0, fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
+               tonal_off_weight: float = 0.0, tonal_off_db: float = -10.0, merge: int = 0, merge_cents: float = 15.0,
+               merge_pool: int = 64, merge_thr_db: float = -90.0, merge_tol_cents: float = 60.0,
+               fs: int = 48000, resampling_factor: int = 256, streaming: bool = False,
                device: str = 'cuda'):
     super().__init__(fs=fs, resampling_factor=resampling_factor)
     self._hop = int(resampling_factor)
@@ -108,6 +110,22 @@ class SineBankSynth(BaseSynth):
     self._tonal_off = 10.0 ** (float(tonal_off_db) / 20.0)
     self.register_buffer('_last_y', torch.zeros(0, 0, device='cpu'), persistent=False)   # for aux_loss
     self._harmoniser = Harmoniser(f)
+    # merging renderer (sinres 2026-11-20): outside training, each local cluster of oscillators (a local maximum of the
+    # levels and its neighbours within merge_cents) is played as ONE partial at the cluster's power-weighted
+    # frequency and power-summed level, by a fixed pool of merge_pool phase-continuous oscillators matched frame to
+    # frame (greedy, within merge_tol_cents; new partials fade in from zero, lost ones fade out over a frame). A
+    # partial between two grid oscillators otherwise plays as two sines 10 cents apart: they beat, and a voice's
+    # harmonics stop being periodic (pyin voiced frames 0.17 -> 0.84 on extracted p227 targets). 0 = the plain bank.
+    # Keep 0 on dense drones whose partials 2-30 Hz apart are real.
+    self._merge = int(merge)
+    self._merge_r = max(1, int(round(float(merge_cents) / float(step_cents))))
+    self._pool = int(merge_pool)
+    self._merge_thr = 10.0 ** (float(merge_thr_db) / 20.0)
+    self._merge_tol = float(merge_tol_cents) / 1200.0 * math.log(2.0)
+    self.register_buffer('_logf', torch.log(f).float(), persistent=False)
+    self.register_buffer('_pf', torch.zeros(0, 0), persistent=False)            # pool state [B, P]: Hz, level, phase
+    self.register_buffer('_pa', torch.zeros(0, 0), persistent=False)
+    self.register_buffer('_pph', torch.zeros(0, 0, dtype=torch.float64), persistent=False)
 
   @property
   def n_params(self):
@@ -182,6 +200,15 @@ class SineBankSynth(BaseSynth):
     a = self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
     if limit_components > 0.0:
       a = a * limit_mask(a, limit_components, limit_mode)
+    if self._merge == 1 and not self.training:
+      y = self._render_merged(a)
+      if self._streaming and self._delay > self._hop:
+        if self._fifo.shape[0] != y.shape[0]:
+          self._fifo = torch.zeros(y.shape[0], self._delay - self._hop, device=a.device, dtype=a.dtype)
+        full = torch.cat([self._fifo, y], 1)
+        self._fifo = full[:, y.shape[1]:]
+        y = full[:, :y.shape[1]]
+      return y.unsqueeze(1)
     B, K, T = a.shape
     hop = self._hop
     two_pi = 2.0 * math.pi
@@ -227,6 +254,71 @@ class SineBankSynth(BaseSynth):
       self._fifo = full[:, T * hop:]
       y = full[:, :T * hop]
     return y.unsqueeze(1)
+
+  def _render_merged(self, a: torch.Tensor) -> torch.Tensor:
+    """The merging renderer (see merge): levels a [B, K, T] -> audio [B, T * hop]. Pool state persists across calls
+    when streaming (and is reset per call offline)."""
+    B, K, T = a.shape
+    hop, P, r = self._hop, self._pool, self._merge_r
+    dev = a.device
+    if self._streaming and self._pf.shape[0] == B:
+      pf, pa, pph = self._pf, self._pa, self._pph
+    else:
+      pf = torch.full((B, P), 100.0, device=dev)
+      pa = torch.zeros(B, P, device=dev)
+      pph = torch.zeros(B, P, device=dev, dtype=torch.float64)
+    ramp = (torch.arange(1, hop + 1, device=dev, dtype=torch.float64) / float(hop)).view(1, hop)
+    out = torch.zeros(B, T * hop, device=dev, dtype=a.dtype)
+    logf = self._logf.to(dev)
+    # cluster sums over +-r oscillators and local maxima of the level, along the oscillator axis ([B * T, 1, K])
+    at = a.transpose(1, 2).reshape(B * T, 1, K)
+    p2 = at * at
+    p2s = F.avg_pool1d(p2, 2 * r + 1, 1, r, count_include_pad=True) * float(2 * r + 1)
+    lfs = F.avg_pool1d(p2 * logf.view(1, 1, K), 2 * r + 1, 1, r, count_include_pad=True) * float(2 * r + 1)
+    mx = F.max_pool1d(at, 2 * r + 1, 1, r)
+    is_pk = (at >= mx) & (at > self._merge_thr)
+    lvl = torch.where(is_pk, torch.sqrt(p2s), torch.zeros_like(at)).reshape(B, T, K).transpose(1, 2)
+    flog = (lfs / p2s.clamp(min=1.0e-30)).reshape(B, T, K).transpose(1, 2)
+    k = min(P, K)
+    for b in range(B):
+      for t in range(T):
+        top = torch.topk(lvl[b, :, t], k)
+        nf = torch.exp(flog[b, :, t].index_select(0, top.indices))
+        na = top.values
+        tf = pf[b].clone()
+        ta = torch.zeros_like(pa[b])
+        born = torch.zeros(P, dtype=torch.bool, device=dev)
+        used = torch.zeros(P, dtype=torch.bool, device=dev)
+        lp = torch.log(pf[b].clamp(min=1.0))
+        alive = pa[b] > 0.0
+        for i in range(k):
+          if float(na[i]) <= 0.0:
+            break
+          d = (lp - torch.log(nf[i])).abs()
+          cand = alive & ~used & (d < self._merge_tol)
+          if bool(cand.any()):
+            j = int(torch.argmin(torch.where(cand, d, torch.full_like(d, 1.0e9))))
+          else:
+            free = ~alive & ~used
+            if not bool(free.any()):
+              continue
+            j = int(torch.argmax(free.to(torch.int32)))
+            born[j] = True
+          used[j] = True
+          tf[j] = nf[i]
+          ta[j] = na[i]
+        f0_ = torch.where(born, tf, pf[b])
+        a0_ = torch.where(born, torch.zeros_like(ta), pa[b])
+        fr = f0_.double().view(P, 1) + (tf - f0_).double().view(P, 1) * ramp
+        am = (a0_.view(P, 1) + (ta - a0_).view(P, 1) * ramp.to(a.dtype))
+        ph = pph[b].view(P, 1) + torch.cumsum(2.0 * math.pi * fr / float(self._fs), 1)
+        out[b, t * hop:(t + 1) * hop] = (am * torch.cos(ph).to(a.dtype)).sum(0)
+        pph[b] = torch.remainder(ph[:, -1], 2.0 * math.pi)
+        pf[b] = torch.where(ta > 0.0, tf, pf[b])
+        pa[b] = ta
+    if self._streaming:
+      self._pf, self._pa, self._pph = pf, pa, pph
+    return out
 
   @torch.jit.ignore
   def aux_loss(self, target: torch.Tensor) -> torch.Tensor:

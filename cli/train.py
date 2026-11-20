@@ -164,6 +164,10 @@ def main(cfg: DictConfig) -> None:
     # model.transient_gate: feature name gating model.transient_synth (index into model.synths), e.g. onset / 1
     transient_gate=str(getattr(cfg.model, 'transient_gate', '') or ''),
     transient_synth=int(getattr(cfg.model, 'transient_synth', -1)),
+    # model.template_feature (sinres): f0-in-oscillator-units feature name for the shifted bank template ('' = off)
+    template_feature=str(getattr(cfg.model, 'template_feature', '') or ''),
+    template_tables=int(getattr(cfg.model, 'template_tables', 4)),
+    template_below=int(getattr(cfg.model, 'template_below', 120)),
     learning_rate=float(cfg.model.learning_rate),
     perceptual_loss_weight=float(getattr(cfg.model, 'perceptual_loss_weight', 0.0)),
     plateau_patience=int(cfg.model.plateau_patience),
