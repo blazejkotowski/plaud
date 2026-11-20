@@ -63,14 +63,14 @@ def extract_corpus(x, fs, hop, n_bank, tkw, block_s=60.0):
   from sinres.plaud_targets import extract
   N = x.shape[-1]; T = N // hop
   L_ = int(block_s * fs) // hop * hop; pad = 4096
-  bank = torch.zeros(n_bank, T); res = None
+  bank = torch.zeros(n_bank, T, dtype=torch.float16); res = None   # float16 storage: 3.5 h of corpus = 6.8 GB
   for s in range(0, N, L_):
     a, b = max(0, s - pad), min(N, s + L_ + pad)
     r = extract(x[a:b], fs=fs, hop=hop, **tkw)
     off = (s - a) // hop; n = min(L_ // hop, T - s // hop)
     bank[:, s // hop:s // hop + n] = r['bank'][:, off:off + n]
     if res is None:
-      res = torch.zeros(r['res'].shape[0], T)
+      res = torch.zeros(r['res'].shape[0], T, dtype=torch.float16)
     res[:, s // hop:s // hop + n] = r['res'][:, off:off + n]
   return bank, res
 
@@ -147,7 +147,7 @@ def main():
     idx = st[:, None] + torch.arange(Tc)[None]                                   # [B, Tc] frames
     x = torch.stack([audio[int(s) * hop:int(s) * hop + n] for s in st])[:, None]  # [B, 1, n]
     f = feat_ctl[:, idx].permute(1, 2, 0)                                        # [B, Tc, F]
-    tb = bank[:, idx].permute(1, 0, 2); tr = res[:, idx].permute(1, 0, 2)       # [B, K, Tc], [B, R, Tc]
+    tb = bank[:, idx].permute(1, 0, 2).float(); tr = res[:, idx].permute(1, 0, 2).float()   # [B, K, Tc], [B, R, Tc]
     mu, scale = model.encoder(x)
     z, kld = model.encoder.reparametrize(mu, scale)
     z = model._smooth_latents(z)
