@@ -63,7 +63,11 @@ def compute_control_stats(cfg, verify: bool = True) -> Dict[str, Any]:
   features, column = [], 0
   for name, extractor, norm in ds._extractor_specs:
     if not isinstance(extractor, LibrosaFeatureExtractor):
-      raise RuntimeError(f"control '{name}': only LibrosaFeatureExtractor is supported, got {type(extractor).__name__}")
+      # (sinres 2026-11-20) a control encode() cannot compute (e.g. RefinedPitchExtractor's f0): listed as 'external',
+      # so the librosa features still get their statistics; encode() outputs 0 there and the host supplies it
+      features.append({"name": name, "function": "external", "extractor": type(extractor).__name__})
+      column += 1
+      continue
     if not extractor._postprocess:
       print(f"note: control '{name}' has postprocess=false, but training normalises it anyway")
     frames = torch.tensor(extractor._feature_fn(y=mono.numpy(), center=False, **extractor._fn_kwargs), dtype=torch.float32)

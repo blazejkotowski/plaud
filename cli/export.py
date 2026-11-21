@@ -305,16 +305,17 @@ class ScriptedDDSP(nn_tilde.Module):
         print(f"encode(): no dataset feature statistics for {n_features} features: its feature outputs are zero")
       feats = []
     for f in feats:
-      if f['function'] not in ('rms', 'spectral_centroid'):
+      if f['function'] not in ('rms', 'spectral_centroid', 'external'):
         raise ValueError(f"encode(): feature function {f['function']} is not supported")
+    lib = [f for f in feats if f['function'] != 'external']   # 'external': encode() outputs 0, the host supplies it
     def frame_length(f):
       d = f.get('librosa_defaults', {})
       return int(d.get('frame_length', d.get('n_fft', 2048)))
-    lengths = {frame_length(f) for f in feats} or {2048}
+    lengths = {frame_length(f) for f in lib} or {2048}
     if len(lengths) != 1:
       raise ValueError("encode(): the features must share one frame length")
     frame = lengths.pop()
-    smooth = {max(1, int(round(int(f.get('smoothing_kernel_size', 1)) / ratio))) for f in feats} or {1}
+    smooth = {max(1, int(round(int(f.get('smoothing_kernel_size', 1)) / ratio))) for f in lib} or {1}
 
     self.enc_ratio = ratio
     self.enc_frame = frame
@@ -327,11 +328,11 @@ class ScriptedDDSP(nn_tilde.Module):
     self.enc_smooth = (k + 1 if k % 2 == 0 else k) if k > 1 else 1   # as _smooth_latents
     self.feat_smooth = max(smooth)
     self.has_feature_stats = len(feats) > 0
-    hop = int(feats[0].get('librosa_defaults', {}).get('hop_length', 512)) if feats else 512
+    hop = int(lib[0].get('librosa_defaults', {}).get('hop_length', 512)) if lib else 512
     # training's linear resampling puts feature frame n at control frame (n + 0.5) hop / ratio - 0.5 and its window
     # ends at n hop + frame; a streamed frame j's window ends at (j + 1) ratio: so the lag is (frame - hop / 2) / ratio
     # - 0.5 frames (13.5 -> 14 at 2048 / 512 / 128, as before; exactly 3 at 1024 / 256 / 256, where 4 was a frame off)
-    self.enc_delay = int(round((frame - hop / 2) / ratio - 0.5)) if feats else 0
+    self.enc_delay = int(round((frame - hop / 2) / ratio - 0.5)) if lib else 0
 
     hidden = enc._hidden_state if enc is not None else torch.zeros(1, 1, 1)
     self.register_buffer('_enc_audio', torch.zeros(1, self.enc_ctx), persistent=False)
@@ -340,15 +341,16 @@ class ScriptedDDSP(nn_tilde.Module):
     self.register_buffer('_feat_hist', torch.zeros(1, max(1, n_features), max(1, self.feat_smooth - 1)), persistent=False)
     self.register_buffer('_lat_delay', torch.zeros(1, max(1, latents), max(1, self.enc_delay)), persistent=False)
     self.register_buffer('_enc_window', torch.hann_window(frame, periodic=True), persistent=False)
-    sr = float(feats[0].get('librosa_defaults', {}).get('sr', 22050.0)) if feats else 22050.0
-    for f in feats:
+    sr = float(lib[0].get('librosa_defaults', {}).get('sr', 22050.0)) if lib else 22050.0
+    for f in lib:
       if f['function'] == 'spectral_centroid':
         sr = float(f.get('librosa_defaults', {}).get('sr', 22050.0))
     self.register_buffer('_enc_freqs', torch.arange(frame // 2 + 1, dtype=torch.float32) * sr / frame, persistent=False)
 
     def column(key, default, dtype=torch.float32):
       return torch.tensor([f.get(key, default) for f in feats] or [default], dtype=dtype)
-    self.register_buffer('_feat_kind', torch.tensor([0 if f['function'] == 'rms' else 1 for f in feats] or [0], dtype=torch.long), persistent=False)
+    self.register_buffer('_feat_kind', torch.tensor([0 if f['function'] == 'rms' else (2 if f['function'] == 'external' else 1)
+                                                     for f in feats] or [0], dtype=torch.long), persistent=False)
     self.register_buffer('_feat_lo', column('lo', 0.0), persistent=False)
     self.register_buffer('_feat_hi', column('hi', 1.0), persistent=False)
     norm_kind, norm_a, norm_b = [], [], []
@@ -430,7 +432,10 @@ class ScriptedDDSP(nn_tilde.Module):
       total = spec.sum(-1)
       centroid = torch.where(total > 1e-30, (spec * self._enc_freqs).sum(-1) / torch.clamp(total, min=1e-30), torch.zeros_like(total))
       for i in range(self.enc_features):
-        raw = rms if int(self._feat_kind[i]) == 0 else centroid
+        kind_i = int(self._feat_kind[i])
+        if kind_i == 2:
+          continue                                     # 'external' (e.g. f0): 0 here, supplied by the host
+        raw = rms if kind_i == 0 else centroid
         lo = self._feat_lo[i]
         hi = self._feat_hi[i]
         feats[:, i, :] = (torch.minimum(torch.maximum(raw, lo), hi) - lo) / (hi - lo + 1e-8)

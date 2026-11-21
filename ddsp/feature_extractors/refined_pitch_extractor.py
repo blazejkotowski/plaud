@@ -28,6 +28,14 @@ class RefinedPitchExtractor(BaseExtractor):
       f, v = f.cpu().numpy(), v.cpu().numpy()
       n = len(f); t = np.arange(n)
       good = v & np.isfinite(f)
+      # octave errors: a voiced frame more than ~700 cents from the running median (15 voiced frames) of voiced log f0
+      # is dropped (it would otherwise anchor the interpolation of its unvoiced neighbours)
+      if good.sum() > 15:
+        from scipy.ndimage import median_filter
+        idx = np.where(good)[0]; lv = np.log(f[idx])
+        med = median_filter(lv, size=15, mode='nearest')
+        keep = np.abs(lv - med) < 0.4
+        good = np.zeros(n, bool); good[idx[keep]] = True
       lf = np.interp(t, t[good], np.log(f[good])) if good.any() else np.full(n, math.log(150.0))
       return self._scale * 1200.0 * (lf / math.log(2.0) - math.log2(self._f_lo)) / self._step
     import librosa
