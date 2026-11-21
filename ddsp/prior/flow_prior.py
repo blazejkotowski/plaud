@@ -107,8 +107,10 @@ class FlowPrior(nn.Module):
 
   def ext_cond(self, ext: Optional[torch.Tensor], b: int, device) -> torch.Tensor:
     """ext [B, ext_style_dim] or [ext_style_dim] -> [B, cond_dim] (zeros when the prior has no external condition)."""
-    if self.ext_style_dim == 0 or ext is None:
+    if self.ext_style_dim == 0:
       return torch.zeros(1, 1, device=device)
+    if ext is None:   # no condition = the zero vector through the projection (its bias), as for unlabelled training clips
+      ext = torch.zeros(self.ext_style_dim, device=device)
     e = ext if ext.dim() == 2 else ext[None].expand(b, -1)
     return self.ext_proj(e.to(device))
 

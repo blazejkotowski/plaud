@@ -69,6 +69,8 @@ def main():
   ap.add_argument("--train-only", default="all"); ap.add_argument("--val-split", default="tail", help="tail | files")
   ap.add_argument("--mask-unpitched-f0", type=int, default=0, help="1: no loss on the f0 column of unpitched trajectories (cache 'pitched')")
   ap.add_argument("--save-at", default="", help="comma list of minutes: extra checkpoints OUT/<m>min.pt")
+  ap.add_argument("--val-cache", default="", help="validation windows from this cache (all of it), 40 fixed batches of 32")
+  ap.add_argument("--warmup", type=int, default=500)
   a = ap.parse_args()
   dev = a.device
   if a.threads > 0:
@@ -83,18 +85,25 @@ def main():
   ext = c.get("ext") if a.ext_style else None
   E = int(ext[0].numel()) if ext is not None else int(init["args"].get("ext_style_dim", 0)) if init is not None else 0
   a.ext_style_dim = E
-  dim_w = None
-  if a.mask_unpitched_f0 and "pitched" in c:
-    f0i = [i for i, nm in enumerate(c.get("names", [])) if "f0" in nm or "pitch" in nm]
-    dim_w = []
-    for pt in c["pitched"]:
+  f0i = [i for i, nm in enumerate(c.get("names") or []) if "f0" in nm or "pitch" in nm]
+  def make_dw(cache):   # per-trajectory loss weights: 0 on the f0 column of unpitched trajectories (--mask-unpitched-f0)
+    if not (a.mask_unpitched_f0 and "pitched" in cache):
+      return None
+    out = []
+    for pt in cache["pitched"]:
       w_ = torch.ones(len(mean))
       if not pt:
         w_[f0i] = 0.0
-      dim_w.append(w_)
+      out.append(w_)
+    return out
+  dim_w = make_dw(c)
   bf = a.val_split == "files"
   tr = Windows(c["trajs"], mean, std, a.seq_len, "train", ext=ext, by_file=bf, dim_w=dim_w)
-  va = Windows(c["trajs"], mean, std, a.seq_len, "val", ext=ext, by_file=bf, dim_w=dim_w)
+  if a.val_cache:   # a separate held-out cache, standardised with the same statistics
+    vc = torch.load(a.val_cache, weights_only=False)
+    va = Windows(vc["trajs"], mean, std, a.seq_len, "all", ext=vc.get("ext") if a.ext_style else None, dim_w=make_dw(vc))
+  else:
+    va = Windows(c["trajs"], mean, std, a.seq_len, "val", ext=ext, by_file=bf, dim_w=dim_w)
   model = FlowPrior(dim=len(mean), channels=a.channels, n_blocks=a.n_blocks, dilation_cycle=a.dilation_cycle,
                     style_dim=a.style_dim, prefix_cond=bool(a.prefix_cond), ext_style_dim=E).to(dev)
   if init is not None:
@@ -113,7 +122,7 @@ def main():
   total = a.steps if a.steps < 10 ** 9 else None
   os.makedirs(a.out, exist_ok=True)
   vgen = torch.Generator().manual_seed(0)
-  vbatches = [va.batch(a.batch, vgen) for _ in range(10)]
+  vbatches = [va.batch(32, vgen) for _ in range(40)] if a.val_cache else [va.batch(a.batch, vgen) for _ in range(10)]
 
   @torch.no_grad()
   def validate():
@@ -137,7 +146,7 @@ def main():
       saves.pop(0)
     frac = el() / (a.minutes * 60) if total is None else step / total
     for g in opt.param_groups:
-      g["lr"] = a.lr * min(1.0, step / 500) * 0.5 * (1 + math.cos(math.pi * min(frac, 1.0)))
+      g["lr"] = a.lr * min(1.0, step / max(1, a.warmup)) * 0.5 * (1 + math.cos(math.pi * min(frac, 1.0)))
     xb, eb, wb = split(tr.batch(a.batch))
     loss, comps = model.flow_loss(xb, style_dropout=a.style_dropout, kl_weight=a.kl_weight, free_bits=a.free_bits, ext=eb, dim_w=wb)
     opt.zero_grad(); loss.backward()
