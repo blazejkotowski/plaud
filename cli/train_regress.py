@@ -75,7 +75,33 @@ def extract_corpus(x, fs, hop, n_bank, tkw, block_s=60.0):
   return bank, res
 
 
-def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None):
+def teacher_targets(teacher_ckpt, teacher_cfg, audio, feat, hop, n_bank, chunk_s=20.0, fs=48000):
+  """Advisor reply 7, item 3d: targets from a trained universal-synth checkpoint (same synth layout): its decoder's bank
+  and residual parameters over the corpus, in chunks, encoder means (no sampling). Returns bank, res (float16) [K or R, T]."""
+  tc = OmegaConf.load(teacher_cfg)
+  t = DDSP.load_from_checkpoint(teacher_ckpt, control_space=build_control_space(tc.model.control_space), map_location='cpu',
+                                weights_only=False, device='cpu').eval()
+  t.encoder.reparametrize = lambda mean, scale: (mean, torch.tensor(0.0))
+  dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+  t = t.to(dev)
+  T = feat.shape[1]; L = int(chunk_s * fs) // hop
+  bank = torch.zeros(n_bank, T, dtype=torch.float16); res = None
+  with torch.no_grad():
+    for s0 in range(0, T, L):
+      n = min(L, T - s0)
+      x = audio[s0 * hop:(s0 + n) * hop].float()[None, None].to(dev)
+      f = feat[:, s0:s0 + n].T[None].to(dev)
+      mu, sc = t.encoder(x); z, _ = t.encoder.reparametrize(mu, sc); z = t._smooth_latents(z)
+      m = min(z.shape[1], f.shape[1])
+      p = t.decoder(f[:, :m], z[:, :m]); p = p.reshape(1, -1, p.shape[-1])[0].cpu()
+      bank[:, s0:s0 + p.shape[-1]] = p[:n_bank].half()
+      if res is None:
+        res = torch.zeros(p.shape[0] - n_bank, T, dtype=torch.float16)
+      res[:, s0:s0 + p.shape[-1]] = p[n_bank:].half()
+  return bank, res
+
+
+def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None, teacher=''):
   """One corpus at control rate (memory: the dataset's audio-rate features are dropped as soon as they are resampled):
   returns dict(audio fp16 [N], feat [F, T], bank fp16 [K, T], res fp16 [R, T], minutes, t_features, t_extract)."""
   import gc
@@ -97,7 +123,11 @@ def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None):
       if 'f0' in nm or 'pitch' in nm:
         feat[i] = 0.0
   t0 = time.perf_counter()
-  bank, res = extract_corpus(audio, fs, hop, n_bank_fn, tkw)
+  if teacher:
+    ck, tcfg = teacher.split('::')
+    bank, res = teacher_targets(ck, tcfg, audio, feat, hop, n_bank_fn, fs=fs)
+  else:
+    bank, res = extract_corpus(audio, fs, hop, n_bank_fn, tkw)
   return dict(audio=audio.half(), feat=feat, bank=bank, res=res, minutes=N / fs / 60, t_features=t_feat,
               t_extract=time.perf_counter() - t0, T=T)
 
@@ -121,14 +151,14 @@ def main():
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
-             corpora='', style='-1', n_styles='0')
+             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
     if k in opt:
       opt[k] = v
     else:
-      tkw[k] = int(v) if k in ('n_long', 'n_short', 'n_fft_res', 'med_bins', 'harm_min_peaks') else float(v)
+      tkw[k] = int(v) if k in ('n_long', 'n_short', 'n_fft_res', 'med_bins', 'harm_min_peaks', 'one_hot') else float(v)
   dev = opt['device']; torch.manual_seed(int(opt['seed']))
   if dev == 'cpu':
     torch.set_num_threads(int(opt['threads']))
@@ -152,11 +182,16 @@ def main():
       if k_ in own and own[k_].shape != v_.shape and k_.startswith('style_emb'):
         w_ = own[k_].clone(); w_[:v_.shape[0]] = v_; sd[k_] = w_
     model.load_state_dict(sd)
+    if int(opt['style_init']) >= 0 and model.style_emb is not None:   # advisor reply 7, item 4: new rows start from a pretrained style
+      with torch.no_grad():
+        n_pre = max(v_.shape[0] for k_, v_ in torch.load(opt['init'], map_location='cpu', weights_only=False)['state_dict'].items() if k_.startswith('style_emb'))
+        model.style_emb.weight[n_pre:] = model.style_emb.weight[int(opt['style_init'])]
   audio_w, regress_w = float(opt['audio_w']), float(opt['regress_w'])
   K = model.synths[0].n_params
   corpora = []
   for c in specs:
-    d = load_corpus(c['config'], {**tkw, **c.get('targets', {})}, int(c.get('pitched', 1)), K)
+    d = load_corpus(c['config'], {**tkw, **c.get('targets', {})}, int(c.get('pitched', 1)), K,
+                    teacher=(opt['teacher'] + '::' + opt['teacher_cfg']) if opt['teacher'] else '')
     d['style'] = int(c['style'])
     for k_ in ('feat', 'bank', 'res', 'audio'):
       d[k_] = d[k_].to(dev)
