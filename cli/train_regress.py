@@ -151,7 +151,8 @@ def main():
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
-             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1')
+             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall',
+             cache_encoder='0', gpu_threads='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -162,6 +163,8 @@ def main():
   dev = opt['device']; torch.manual_seed(int(opt['seed']))
   if dev == 'cpu':
     torch.set_num_threads(int(opt['threads']))
+  elif int(opt['gpu_threads']) > 0:   # a GPU run's host threads (default: torch's, i.e. every core; they contend with CPU jobs)
+    torch.set_num_threads(int(opt['gpu_threads']))
   os.makedirs(out, exist_ok=True)
   cfg = OmegaConf.load(cfg_path)
   fs, hop = int(cfg.audio.fs), int(cfg.model.resampling_factor)
@@ -222,6 +225,21 @@ def main():
     params = list(model.encoder.parameters()) + list(model.decoder.parameters()) if model.encoder is not None else list(model.decoder.parameters())
     if model.style_emb is not None:
       params += [model.style_emb.weight]
+  if int(opt['cache_encoder']):   # encoder frozen; its smoothed mean latents computed once per corpus (40-s chunks), no encoder per step
+    params = [q for q in params if all(q is not e for e in model.encoder.parameters())]
+    model.encoder.eval()
+    t0 = time.perf_counter()
+    with torch.no_grad():
+      for d in corpora:
+        zs, ch = [], 40 * fs // hop * hop
+        for o_ in range(0, d['audio'].shape[0], ch):
+          a_ = d['audio'][o_:o_ + ch].float()
+          if a_.shape[0] < hop * 8: a_ = torch.nn.functional.pad(a_, (0, hop * 8 - a_.shape[0]))
+          mu_, _ = model.encoder(a_[None, None]); zs.append(mu_[0, :a_.shape[0] // hop])
+        z_ = model._smooth_latents(torch.cat(zs)[None])[0]
+        z_ = torch.nn.functional.pad(z_, (0, 0, 0, max(0, d['T'] - z_.shape[0])))[:d['T']]
+        d['z'] = z_.to(dev)
+    print(f'cached encoder latents for {len(corpora)} corpora in {time.perf_counter() - t0:.1f} s', flush=True)
   keep = set(id(q) for q in params)
   for q in model.parameters():
     q.requires_grad_(id(q) in keep)
@@ -237,18 +255,21 @@ def main():
   ab, ar = 10 ** (float(opt['act_bank_db']) / 20), 10 ** (float(opt['act_res_db']) / 20)
   g = torch.Generator().manual_seed(int(opt['seed']))
   model.train()
-  step, hist, t_train = 0, [], time.perf_counter()
+  step, hist, t_train, c_train = 0, [], time.perf_counter(), time.process_time()
+  # clock=cpu: the budget is the process's CPU time / threads (robust to other jobs on the machine); wall time is logged too
+  n_thr = torch.get_num_threads()
+  clk = (lambda: (time.process_time() - c_train) / n_thr / 60) if opt['clock'] == 'cpu' else (lambda: (time.perf_counter() - t_train) / 60)
   log = dict(config=cfg_path, opt=opt, targets=tkw, corpora=specs, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[],
              trained_params=log_n_params)
   print(f'training {log_n_params} parameters ({opt["train"]})', flush=True)
   while True:
-    el = (time.perf_counter() - t_train) / 60
+    el = clk()
     if save_at and el >= save_at[0]:
       tag = f'{save_at.pop(0):g}min'
       ck = os.path.join(out, f'{tag}.ckpt')
       torch.save({'state_dict': model.state_dict(), 'hyper_parameters': dict(model.hparams),
                   'pytorch-lightning_version': L.__version__, 'epoch': 0, 'global_step': step}, ck)
-      log['saves'].append(dict(tag=tag, minutes=el, step=step, audio_s=step * B * n / fs, loss=sum(hist[-50:]) / max(len(hist[-50:]), 1)))
+      log['saves'].append(dict(tag=tag, minutes=el, wall_min=(time.perf_counter() - t_train) / 60, cpu_min=(time.process_time() - c_train) / n_thr / 60, step=step, audio_s=step * B * n / fs, loss=sum(hist[-50:]) / max(len(hist[-50:]), 1)))
       print(f'saved {tag}: step {step}, {step * B * n / fs / 60:.0f} min of audio seen, loss {log["saves"][-1]["loss"]:.3f}', flush=True)
       json.dump(log, open(os.path.join(out, 'log.json'), 'w'), indent=1)
     if el >= minutes:
@@ -257,19 +278,23 @@ def main():
       ci = torch.multinomial(p_corpus, B, replacement=True, generator=g).tolist()
     else:
       ci = torch.randint(0, len(corpora), (B,), generator=g).tolist()          # corpora drawn uniformly
-    xs, fs_, tbs, trs, sty = [], [], [], [], []
+    xs, fs_, tbs, trs, sty, s0s = [], [], [], [], [], []
     for c_ in ci:
       d = corpora[c_]
       s0 = int(torch.randint(0, d['T'] - Tc - 1, (1,), generator=g))
       idx = torch.arange(s0, s0 + Tc)
+      s0s.append(s0)
       xs.append(d['audio'][s0 * hop:s0 * hop + n].float()); fs_.append(d['feat'][:, idx].T)
       tbs.append(d['bank'][:, idx]); trs.append(d['res'][:, idx]); sty.append(max(d['style'], 0))
     x = torch.stack(xs)[:, None]                                                 # [B, 1, n]
     f = torch.stack(fs_)                                                         # [B, Tc, F]
     tb = torch.stack(tbs).float(); tr = torch.stack(trs).float()                 # [B, K, Tc], [B, R, Tc]
-    mu, scale = model.encoder(x)
-    z, kld = model.encoder.reparametrize(mu, scale)
-    z = model._smooth_latents(z)
+    if int(opt['cache_encoder']):
+      z = torch.stack([corpora[c_]['z'][s_:s_ + Tc] for c_, s_ in zip(ci, s0s)]); kld = torch.zeros((), device=dev)
+    else:
+      mu, scale = model.encoder(x)
+      z, kld = model.encoder.reparametrize(mu, scale)
+      z = model._smooth_latents(z)
     Tm = min(z.shape[1], f.shape[1]); z, f = z[:, :Tm], f[:, :Tm]
     if model.style_emb is not None:
       z = model._with_style(z, torch.tensor(sty, device=dev))
