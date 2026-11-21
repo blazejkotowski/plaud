@@ -128,7 +128,10 @@ class FlowPrior(nn.Module):
     return self.out_proj(h)
 
   def flow_loss(self, x1: torch.Tensor, style_dropout: float = 0.1, kl_weight: float = 1e-2,
-                free_bits: float = 0.5, prefix_prob: float = 0.75, ext: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Dict[str, float]]:
+                free_bits: float = 0.5, prefix_prob: float = 0.75, ext: Optional[torch.Tensor] = None,
+                dim_w: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Dict[str, float]]:
+    """dim_w [B, D] (sinres): per-window weights of the control dimensions in the loss, e.g. 0 on the f0 column of an
+    unpitched corpus (it is a constant there, not something to generate). None = all 1."""
     b = x1.shape[0]
     mu, logvar = self.style_enc(x1)
     s = mu + torch.randn_like(mu) * torch.exp(0.5 * logvar)
@@ -145,7 +148,14 @@ class FlowPrior(nn.Module):
       mask = (torch.arange(T, device=x1.device).view(1, 1, T) < P).to(x1.dtype)        # [B, 1, T]
       xt = mask * x1 + (1 - mask) * xt                                                # the known frames are given
       err = (self.forward(xt, t, sc, x1, mask) - (x1 - x0)) ** 2 * (1 - mask)
-      mse = err.sum() / ((1 - mask).sum() * x1.shape[1]).clamp(min=1.0)
+      if dim_w is not None:
+        err = err * dim_w[:, :, None]
+        mse = err.sum() / ((1 - mask).sum(-1)[:, 0] * dim_w.sum(1)).sum().clamp(min=1.0)
+      else:
+        mse = err.sum() / ((1 - mask).sum() * x1.shape[1]).clamp(min=1.0)
+    elif dim_w is not None:
+      err = (self.forward(xt, t, sc) - (x1 - x0)) ** 2 * dim_w[:, :, None]
+      mse = err.sum() / (dim_w.sum() * x1.shape[-1]).clamp(min=1.0)
     else:
       mse = F.mse_loss(self.forward(xt, t, sc), x1 - x0)
     # free bits: no KL penalty below free_bits nats per style dimension (no posterior collapse)

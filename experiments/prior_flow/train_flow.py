@@ -24,9 +24,9 @@ from ddsp.prior.flow_prior import FlowPrior
 
 
 class Windows:
-  def __init__(self, trajs, mean, std, seq_len, split, val_frac=0.05, ext=None, by_file=False):
+  def __init__(self, trajs, mean, std, seq_len, split, val_frac=0.05, ext=None, by_file=False, dim_w=None):
     self.seq_len = seq_len
-    self.x, self.e = [], []
+    self.x, self.e, self.w = [], [], []
     for j, tr in enumerate(trajs):
       if by_file:   # --val-split files: every 20th file is validation (short files, e.g. 4-s notes, cannot spare 512 frames)
         part = tr if split == "all" or (split == "train") == (j % 20 != 19) else tr[:0]
@@ -35,20 +35,21 @@ class Windows:
         part = tr if split == "all" else (tr[:-n_val] if split == "train" else tr[-n_val:])
       if len(part) >= seq_len:
         self.x.append(((part - mean) / std).t().contiguous())                  # [D, T]
-        self.e.append(None if ext is None else ext[j])
+        self.e.append(None if ext is None else ext[j]); self.w.append(None if dim_w is None else dim_w[j])
     w = torch.tensor([float(x.shape[1] - seq_len + 1) for x in self.x])
     self.p = w / w.sum()
 
   def batch(self, b, gen=None):
     idx = torch.multinomial(self.p, b, replacement=True, generator=gen)
-    out, ext = [], []
+    out, ext, w = [], [], []
     for i in idx.tolist():
       x = self.x[i]
       o = int(torch.randint(0, x.shape[1] - self.seq_len + 1, (1,), generator=gen))
-      out.append(x[:, o:o + self.seq_len]); ext.append(self.e[i])
-    if self.e and self.e[0] is not None:
-      return torch.stack(out), torch.stack(ext)
-    return torch.stack(out)
+      out.append(x[:, o:o + self.seq_len]); ext.append(self.e[i]); w.append(self.w[i])
+    X = torch.stack(out)
+    E = torch.stack(ext) if self.e and self.e[0] is not None else None
+    Wd = torch.stack(w) if self.w and self.w[0] is not None else None
+    return (X, E, Wd) if (E is not None or Wd is not None) else X
 
 
 def main():
@@ -66,6 +67,7 @@ def main():
   ap.add_argument("--clock", default="wall"); ap.add_argument("--init", default="")
   ap.add_argument("--stats", default=""); ap.add_argument("--ext-style", type=int, default=0)
   ap.add_argument("--train-only", default="all"); ap.add_argument("--val-split", default="tail", help="tail | files")
+  ap.add_argument("--mask-unpitched-f0", type=int, default=0, help="1: no loss on the f0 column of unpitched trajectories (cache 'pitched')")
   ap.add_argument("--save-at", default="", help="comma list of minutes: extra checkpoints OUT/<m>min.pt")
   a = ap.parse_args()
   dev = a.device
@@ -81,9 +83,18 @@ def main():
   ext = c.get("ext") if a.ext_style else None
   E = int(ext[0].numel()) if ext is not None else int(init["args"].get("ext_style_dim", 0)) if init is not None else 0
   a.ext_style_dim = E
+  dim_w = None
+  if a.mask_unpitched_f0 and "pitched" in c:
+    f0i = [i for i, nm in enumerate(c.get("names", [])) if "f0" in nm or "pitch" in nm]
+    dim_w = []
+    for pt in c["pitched"]:
+      w_ = torch.ones(len(mean))
+      if not pt:
+        w_[f0i] = 0.0
+      dim_w.append(w_)
   bf = a.val_split == "files"
-  tr = Windows(c["trajs"], mean, std, a.seq_len, "train", ext=ext, by_file=bf)
-  va = Windows(c["trajs"], mean, std, a.seq_len, "val", ext=ext, by_file=bf)
+  tr = Windows(c["trajs"], mean, std, a.seq_len, "train", ext=ext, by_file=bf, dim_w=dim_w)
+  va = Windows(c["trajs"], mean, std, a.seq_len, "val", ext=ext, by_file=bf, dim_w=dim_w)
   model = FlowPrior(dim=len(mean), channels=a.channels, n_blocks=a.n_blocks, dilation_cycle=a.dilation_cycle,
                     style_dim=a.style_dim, prefix_cond=bool(a.prefix_cond), ext_style_dim=E).to(dev)
   if init is not None:
@@ -97,7 +108,8 @@ def main():
         f"{model.receptive_field()} frames, {sum(x.shape[1] for x in tr.x)} train frames", flush=True)
   opt = torch.optim.AdamW([p_ for p_ in model.parameters() if p_.requires_grad], lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-4)
   print(f"[flow] training {sum(p_.numel() for p_ in model.parameters() if p_.requires_grad)} parameters ({a.train_only}) on {dev}", flush=True)
-  split = lambda b_: (b_[0].to(dev), b_[1].to(dev)) if isinstance(b_, tuple) else (b_.to(dev), None)
+  mv = lambda t_: None if t_ is None else t_.to(dev)
+  split = lambda b_: (b_[0].to(dev), mv(b_[1]), mv(b_[2])) if isinstance(b_, tuple) else (b_.to(dev), None, None)
   total = a.steps if a.steps < 10 ** 9 else None
   os.makedirs(a.out, exist_ok=True)
   vgen = torch.Generator().manual_seed(0)
@@ -106,8 +118,8 @@ def main():
   @torch.no_grad()
   def validate():
     model.eval(); torch.manual_seed(0)
-    l = sum(model.flow_loss(split(x)[0], style_dropout=0.0, kl_weight=a.kl_weight, free_bits=a.free_bits, ext=split(x)[1])[1]["mse"]
-            for x in vbatches) / len(vbatches)
+    l = sum(model.flow_loss(*split(x)[:1], style_dropout=0.0, kl_weight=a.kl_weight, free_bits=a.free_bits, ext=split(x)[1],
+                            dim_w=split(x)[2])[1]["mse"] for x in vbatches) / len(vbatches)
     model.train(); return l
 
   t0, c0, step, best = time.time(), time.process_time(), 0, 1e9
@@ -126,8 +138,8 @@ def main():
     frac = el() / (a.minutes * 60) if total is None else step / total
     for g in opt.param_groups:
       g["lr"] = a.lr * min(1.0, step / 500) * 0.5 * (1 + math.cos(math.pi * min(frac, 1.0)))
-    xb, eb = split(tr.batch(a.batch))
-    loss, comps = model.flow_loss(xb, style_dropout=a.style_dropout, kl_weight=a.kl_weight, free_bits=a.free_bits, ext=eb)
+    xb, eb, wb = split(tr.batch(a.batch))
+    loss, comps = model.flow_loss(xb, style_dropout=a.style_dropout, kl_weight=a.kl_weight, free_bits=a.free_bits, ext=eb, dim_w=wb)
     opt.zero_grad(); loss.backward()
     torch.nn.utils.clip_grad_norm_([p_ for p_ in model.parameters() if p_.requires_grad], 1.0)
     opt.step(); step += 1
