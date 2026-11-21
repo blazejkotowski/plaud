@@ -346,6 +346,9 @@ class Decoder(nn.Module):
         a0 = unf[m][i0l]                                                       # [B, T, K]
         a1 = unf[m][i0l + 1]
         add = add + (a0 + (a1 - a0) * fr) * w[:, :, m:m + 1]
+      # f0 <= 0 means unpitched (a drone or percussion corpus, or the tracker's 'no pitch'): the template is off, so one
+      # checkpoint serves pitched and unpitched material (advisor reply 6, 8.2.1). Real pitches are >= 120 units (60 Hz).
+      add = add * (s_t > 0.0).to(x.dtype).unsqueeze(-1)
       parts = []
       for c in range(self.n_channels):
         o = c * self.n_params
