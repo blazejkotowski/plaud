@@ -101,6 +101,9 @@ def teacher_targets(teacher_ckpt, teacher_cfg, audio, feat, hop, n_bank, chunk_s
   return bank, res
 
 
+TARGET_CACHE = ['']   # set from the target_cache= option
+
+
 def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None, teacher=''):
   """One corpus at control rate (memory: the dataset's audio-rate features are dropped as soon as they are resampled):
   returns dict(audio fp16 [N], feat [F, T], bank fp16 [K, T], res fp16 [R, T], minutes, t_features, t_extract)."""
@@ -127,7 +130,17 @@ def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None, teacher=''):
     ck, tcfg = teacher.split('::')
     bank, res = teacher_targets(ck, tcfg, audio, feat, hop, n_bank_fn, fs=fs)
   else:
-    bank, res = extract_corpus(audio, fs, hop, n_bank_fn, tkw)
+    tc = TARGET_CACHE[0]
+    key = None
+    if tc:   # advisor reply 10, item 2: targets cached on disk, keyed by dataset path, target settings and audio length
+      import hashlib
+      key = os.path.join(tc, hashlib.md5(json.dumps([cfg.data.dataset_path, sorted(tkw.items()), int(n_bank_fn), int(N)], default=str).encode()).hexdigest() + '.pt')
+    if key and os.path.exists(key):
+      bank, res = torch.load(key, weights_only=False)
+    else:
+      bank, res = extract_corpus(audio, fs, hop, n_bank_fn, tkw)
+      if key:
+        os.makedirs(tc, exist_ok=True); torch.save((bank, res), key)
   return dict(audio=audio.half(), feat=feat, bank=bank, res=res, minutes=N / fs / 60, t_features=t_feat,
               t_extract=time.perf_counter() - t0, T=T)
 
@@ -152,7 +165,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall',
-             cache_encoder='0', gpu_threads='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -161,6 +174,7 @@ def main():
     else:
       tkw[k] = int(v) if k in ('n_long', 'n_short', 'n_fft_res', 'med_bins', 'harm_min_peaks', 'one_hot') else float(v)
   dev = opt['device']; torch.manual_seed(int(opt['seed']))
+  TARGET_CACHE[0] = opt['target_cache']
   if dev == 'cpu':
     torch.set_num_threads(int(opt['threads']))
   elif int(opt['gpu_threads']) > 0:   # a GPU run's host threads (default: torch's, i.e. every core; they contend with CPU jobs)
@@ -245,7 +259,14 @@ def main():
     q.requires_grad_(id(q) in keep)
   log_n_params = sum(q.numel() for q in params)
   # (the synths have no trainable parameters in the universal synth)
-  optim = torch.optim.Adam(params, lr=float(opt['lr']))
+  if float(opt['lr_style']) > 0 and model.style_emb is not None and any(q is model.style_emb.weight for q in params):
+    rest = [q for q in params if q is not model.style_emb.weight]
+    optim = torch.optim.Adam([dict(params=rest, lr=float(opt['lr'])), dict(params=[model.style_emb.weight], lr=float(opt['lr_style']))])
+  else:
+    optim = torch.optim.Adam(params, lr=float(opt['lr']))
+  base_lrs = [g_['lr'] for g_ in optim.param_groups]
+  ema_b = float(opt['ema'])
+  ema_sd = {k: v.detach().clone() for k, v in model.state_dict().items()} if ema_b > 0 else None
   p_corpus = torch.tensor([d['minutes'] for d in corpora], dtype=torch.float64); p_corpus = p_corpus / p_corpus.sum()
   p_corpus = torch.clamp(p_corpus, min=float(opt['sample_floor']))
   p_corpus = p_corpus / p_corpus.sum()
@@ -269,11 +290,17 @@ def main():
       ck = os.path.join(out, f'{tag}.ckpt')
       torch.save({'state_dict': model.state_dict(), 'hyper_parameters': dict(model.hparams),
                   'pytorch-lightning_version': L.__version__, 'epoch': 0, 'global_step': step}, ck)
+      if ema_sd is not None:
+        torch.save({'state_dict': ema_sd, 'hyper_parameters': dict(model.hparams),
+                    'pytorch-lightning_version': L.__version__, 'epoch': 0, 'global_step': step}, os.path.join(out, f'{tag}_ema.ckpt'))
       log['saves'].append(dict(tag=tag, minutes=el, wall_min=(time.perf_counter() - t_train) / 60, cpu_min=(time.process_time() - c_train) / n_thr / 60, step=step, audio_s=step * B * n / fs, loss=sum(hist[-50:]) / max(len(hist[-50:]), 1)))
       print(f'saved {tag}: step {step}, {step * B * n / fs / 60:.0f} min of audio seen, loss {log["saves"][-1]["loss"]:.3f}', flush=True)
       json.dump(log, open(os.path.join(out, 'log.json'), 'w'), indent=1)
     if el >= minutes:
       break
+    if float(opt['lr_final']) != 1.0:
+      fr = min(1.0, max(0.0, (el / minutes - 0.7) / 0.3))
+      for g_, b_ in zip(optim.param_groups, base_lrs): g_['lr'] = b_ * (1 - fr * (1 - float(opt['lr_final'])))
     if opt['sample'] == 'prop':   # advisor reply 7, correction 10: corpora drawn by duration, with a floor per corpus
       ci = torch.multinomial(p_corpus, B, replacement=True, generator=g).tolist()
     else:
@@ -314,6 +341,11 @@ def main():
       loss = loss + audio_w * model._reconstruction_loss(y[..., :Ny].float(), x[..., :Ny].float())
     optim.zero_grad(set_to_none=True); loss.backward()
     torch.nn.utils.clip_grad_norm_(params, 1.0); optim.step()
+    if ema_sd is not None:
+      with torch.no_grad():
+        for k_, v_ in model.state_dict().items():
+          if v_.dtype.is_floating_point: ema_sd[k_].mul_(ema_b).add_(v_.detach(), alpha=1 - ema_b)
+          else: ema_sd[k_].copy_(v_)
     hist.append(float(loss)); step += 1
     if step % 200 == 0:
       print(f'step {step} ({el:.1f} min): loss {sum(hist[-200:]) / 200:.3f}', flush=True)
