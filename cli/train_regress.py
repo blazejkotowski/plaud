@@ -151,7 +151,7 @@ def main():
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
-             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='')
+             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -228,6 +228,9 @@ def main():
   log_n_params = sum(q.numel() for q in params)
   # (the synths have no trainable parameters in the universal synth)
   optim = torch.optim.Adam(params, lr=float(opt['lr']))
+  p_corpus = torch.tensor([d['minutes'] for d in corpora], dtype=torch.float64); p_corpus = p_corpus / p_corpus.sum()
+  p_corpus = torch.clamp(p_corpus, min=float(opt['sample_floor']))
+  p_corpus = p_corpus / p_corpus.sum()
   minutes = float(opt['minutes']); save_at = sorted(float(v) for v in opt['save_at'].split(','))
   B, Tc = int(opt['batch']), n // hop
   eb, er = 10 ** (-80 / 20), 1e-5
@@ -250,7 +253,10 @@ def main():
       json.dump(log, open(os.path.join(out, 'log.json'), 'w'), indent=1)
     if el >= minutes:
       break
-    ci = torch.randint(0, len(corpora), (B,), generator=g).tolist()          # corpora drawn uniformly
+    if opt['sample'] == 'prop':   # advisor reply 7, correction 10: corpora drawn by duration, with a floor per corpus
+      ci = torch.multinomial(p_corpus, B, replacement=True, generator=g).tolist()
+    else:
+      ci = torch.randint(0, len(corpora), (B,), generator=g).tolist()          # corpora drawn uniformly
     xs, fs_, tbs, trs, sty = [], [], [], [], []
     for c_ in ci:
       d = corpora[c_]
