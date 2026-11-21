@@ -26,7 +26,7 @@ from ddsp.interfaces import build_control_space
 from cli.train import _silence_kwargs
 
 
-def build_model(cfg, control_space, device):
+def build_model(cfg, control_space, device, n_styles=0):
   fs = int(cfg.audio.fs)
   mag_adv = dict(getattr(cfg.model, 'mag_adv', None) or {})
   return DDSP(
@@ -50,7 +50,7 @@ def build_model(cfg, control_space, device):
     ddsp_min_lr=float(getattr(cfg.model, 'min_lr', 0.0)), grad_clip=float(getattr(cfg.model, 'grad_clip', 0.0)),
     mag_adv_weight=0.0, mag_adv_fm_weight=0.0, mag_adv_lo_hz=float(mag_adv.get('lo_hz', 2000.0)),
     mag_adv_hi_hz=float(mag_adv.get('hi_hz', 8000.0)), mag_adv_start_epoch=0,
-    **_silence_kwargs(getattr(cfg, 'silence', None)), n_styles=0, style_dim=int(getattr(cfg.model, 'style_dim', 16)),
+    **_silence_kwargs(getattr(cfg, 'silence', None)), n_styles=int(n_styles), style_dim=int(getattr(cfg.model, 'style_dim', 16)),
     config_name=os.path.basename(cfg_path_global[0]).replace('.yaml', ''), device=device)
 
 
@@ -75,6 +75,33 @@ def extract_corpus(x, fs, hop, n_bank, tkw, block_s=60.0):
   return bank, res
 
 
+def load_corpus(cfg_path, tkw, pitched, n_bank_fn=None):
+  """One corpus at control rate (memory: the dataset's audio-rate features are dropped as soon as they are resampled):
+  returns dict(audio fp16 [N], feat [F, T], bank fp16 [K, T], res fp16 [R, T], minutes, t_features, t_extract)."""
+  import gc
+  cfg = OmegaConf.load(cfg_path)
+  fs, hop = int(cfg.audio.fs), int(cfg.model.resampling_factor)
+  n = int(fs * float(cfg.audio.chunk_duration_s)) // hop * hop
+  t0 = time.perf_counter()
+  data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=n, sampling_rate=fs, resampling_factor=hop,
+                             control_space=build_control_space(cfg.model.control_space),
+                             n_channels=int(getattr(cfg.audio, 'n_channels', 1)), device='cpu')
+  audio = data._audio.float().sum(0).cpu() if data._audio.shape[0] > 1 else data._audio[0].float().cpu()
+  N = audio.shape[0]; T = N // hop
+  feat = F.interpolate(data._features.float().cpu().T[None], size=T, mode='linear', align_corners=False)[0]
+  del data; gc.collect()
+  t_feat = time.perf_counter() - t0
+  if not pitched:   # unpitched corpus: the f0 column (if any) is 0 = template off
+    names = [f.name for f in build_control_space(cfg.model.control_space).fields if f.source == 'feature']
+    for i, nm in enumerate(names):
+      if 'f0' in nm or 'pitch' in nm:
+        feat[i] = 0.0
+  t0 = time.perf_counter()
+  bank, res = extract_corpus(audio, fs, hop, n_bank_fn, tkw)
+  return dict(audio=audio.half(), feat=feat, bank=bank, res=res, minutes=N / fs / 60, t_features=t_feat,
+              t_extract=time.perf_counter() - t0, T=T)
+
+
 def is_power(pred, tgt, eps):
   """Itakura-Saito on power (advisor reply 6, section 3): d = r - log r - 1, r = (tgt^2 + eps^2) / (pred^2 + eps^2).
   Its minimiser is the conditional MEAN target power (the 'tied' fit in loss form); log-L1 estimates the median,
@@ -93,7 +120,8 @@ def main():
   cfg_path, out = sys.argv[1], sys.argv[2]
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
-             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all')
+             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
+             corpora='', style='-1', n_styles='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -110,24 +138,33 @@ def main():
   n = int(fs * float(cfg.audio.chunk_duration_s)); n = n // hop * hop
   cs = build_control_space(cfg.model.control_space)
   t_all = time.perf_counter()
-  data = AudioFeatureDataset(dataset_path=cfg.data.dataset_path, n_signal=n, sampling_rate=fs, resampling_factor=hop,
-                             control_space=cs, n_channels=int(getattr(cfg.audio, 'n_channels', 1)), device='cpu')
-  audio = data._audio[0].float().cpu()                                           # mono corpus [N]
-  feats = data._features.float().cpu()                                           # [N, F] audio rate
-  N = audio.shape[0]; T = N // hop
-  feat_ctl = F.interpolate(feats.T[None], size=T, mode='linear', align_corners=False)[0]   # [F, T]
-  t_data = time.perf_counter() - t_all
-  model = build_model(cfg, cs, dev).to(dev)
-  if opt['init']:  # polish (plan 4.6): start from a regression checkpoint
-    model.load_state_dict(torch.load(opt['init'], map_location=dev, weights_only=False)['state_dict'])
+  # corpora: a JSON list [{config, style, pitched, targets: {...}}] (advisor reply 6, 8.3 item 4), or the one config
+  if opt['corpora']:
+    specs = json.load(open(opt['corpora']))
+  else:
+    specs = [dict(config=cfg_path, style=int(opt['style']), pitched=1, targets=tkw)]
+  n_styles = int(opt['n_styles']) if int(opt['n_styles']) > 0 else (max(c['style'] for c in specs) + 1 if specs[0]['style'] >= 0 else 0)
+  model = build_model(cfg, cs, dev, n_styles=n_styles).to(dev)
+  if opt['init']:  # polish (plan 4.6) / adaptation: start from a checkpoint; a smaller pretrained style table fills the first rows
+    sd = torch.load(opt['init'], map_location=dev, weights_only=False)['state_dict']
+    own = model.state_dict()
+    for k_, v_ in list(sd.items()):
+      if k_ in own and own[k_].shape != v_.shape and k_.startswith('style_emb'):
+        w_ = own[k_].clone(); w_[:v_.shape[0]] = v_; sd[k_] = w_
+    model.load_state_dict(sd)
   audio_w, regress_w = float(opt['audio_w']), float(opt['regress_w'])
   K = model.synths[0].n_params
-  t0 = time.perf_counter()
-  bank, res = extract_corpus(audio, fs, hop, K, tkw)
-  t_extract = time.perf_counter() - t0
-  print(f'corpus {N / fs / 60:.1f} min; features (cached) {t_data:.1f} s; target extraction {t_extract:.1f} s '
-        f'({N / fs / t_extract:.0f}x real time)', flush=True)
-  bank, res, feat_ctl, audio = bank.to(dev), res.to(dev), feat_ctl.to(dev), audio.to(dev)
+  corpora = []
+  for c in specs:
+    d = load_corpus(c['config'], {**tkw, **c.get('targets', {})}, int(c.get('pitched', 1)), K)
+    d['style'] = int(c['style'])
+    for k_ in ('feat', 'bank', 'res', 'audio'):
+      d[k_] = d[k_].to(dev)
+    corpora.append(d)
+    print(f"corpus {os.path.basename(c['config'])} (style {d['style']}): {d['minutes']:.1f} min; features {d['t_features']:.1f} s; "
+          f"target extraction {d['t_extract']:.1f} s ({d['minutes'] * 60 / max(d['t_extract'], 1e-6):.0f}x real time)", flush=True)
+  N = sum(int(d['audio'].shape[0]) for d in corpora)
+  t_data = sum(d['t_features'] for d in corpora); t_extract = sum(d['t_extract'] for d in corpora)
   # which parameters adapt (advisor reply 6, section 4): all = encoder + decoder; decoder = decoder only; head = the output
   # layer and the template tables only (encoder, bottlenecks, GRU and inter-MLP frozen)
   if opt['train'] == 'decoder':
@@ -136,8 +173,20 @@ def main():
     dec = model.decoder
     params = list(dec.output_params.parameters()) + [q for q in (getattr(dec, 'template', None),) if isinstance(q, torch.nn.Parameter)] \
         + list(dec.template_mix.parameters())
+  elif opt['train'] in ('style', 'style_head'):   # a new corpus: its style row (+ the head); other rows keep their values
+    params = [model.style_emb.weight]
+    if opt['train'] == 'style_head':
+      dec = model.decoder
+      params += list(dec.output_params.parameters()) + [q for q in (getattr(dec, 'template', None),) if isinstance(q, torch.nn.Parameter)] \
+          + list(dec.template_mix.parameters())
+    rows = torch.zeros(model.style_emb.weight.shape[0], 1, device=dev)
+    for d in corpora:
+      rows[d['style']] = 1.0
+    model.style_emb.weight.register_hook(lambda gr: gr * rows)
   else:
     params = list(model.encoder.parameters()) + list(model.decoder.parameters()) if model.encoder is not None else list(model.decoder.parameters())
+    if model.style_emb is not None:
+      params += [model.style_emb.weight]
   keep = set(id(q) for q in params)
   for q in model.parameters():
     q.requires_grad_(id(q) in keep)
@@ -151,7 +200,7 @@ def main():
   g = torch.Generator().manual_seed(int(opt['seed']))
   model.train()
   step, hist, t_train = 0, [], time.perf_counter()
-  log = dict(config=cfg_path, opt=opt, targets=tkw, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[],
+  log = dict(config=cfg_path, opt=opt, targets=tkw, corpora=specs, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[],
              trained_params=log_n_params)
   print(f'training {log_n_params} parameters ({opt["train"]})', flush=True)
   while True:
@@ -166,15 +215,23 @@ def main():
       json.dump(log, open(os.path.join(out, 'log.json'), 'w'), indent=1)
     if el >= minutes:
       break
-    st = (torch.randint(0, T - Tc - 1, (B,), generator=g))
-    idx = st[:, None] + torch.arange(Tc)[None]                                   # [B, Tc] frames
-    x = torch.stack([audio[int(s) * hop:int(s) * hop + n] for s in st])[:, None]  # [B, 1, n]
-    f = feat_ctl[:, idx].permute(1, 2, 0)                                        # [B, Tc, F]
-    tb = bank[:, idx].permute(1, 0, 2).float(); tr = res[:, idx].permute(1, 0, 2).float()   # [B, K, Tc], [B, R, Tc]
+    ci = torch.randint(0, len(corpora), (B,), generator=g).tolist()          # corpora drawn uniformly
+    xs, fs_, tbs, trs, sty = [], [], [], [], []
+    for c_ in ci:
+      d = corpora[c_]
+      s0 = int(torch.randint(0, d['T'] - Tc - 1, (1,), generator=g))
+      idx = torch.arange(s0, s0 + Tc)
+      xs.append(d['audio'][s0 * hop:s0 * hop + n].float()); fs_.append(d['feat'][:, idx].T)
+      tbs.append(d['bank'][:, idx]); trs.append(d['res'][:, idx]); sty.append(max(d['style'], 0))
+    x = torch.stack(xs)[:, None]                                                 # [B, 1, n]
+    f = torch.stack(fs_)                                                         # [B, Tc, F]
+    tb = torch.stack(tbs).float(); tr = torch.stack(trs).float()                 # [B, K, Tc], [B, R, Tc]
     mu, scale = model.encoder(x)
     z, kld = model.encoder.reparametrize(mu, scale)
     z = model._smooth_latents(z)
     Tm = min(z.shape[1], f.shape[1]); z, f = z[:, :Tm], f[:, :Tm]
+    if model.style_emb is not None:
+      z = model._with_style(z, torch.tensor(sty, device=dev))
     p = model.decoder(f, z)
     p = p.reshape(B, -1, p.shape[-1])
     Tm = min(Tm, p.shape[-1])
