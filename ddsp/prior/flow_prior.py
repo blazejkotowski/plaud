@@ -9,6 +9,11 @@ x0 -> x1 at inference. Conditioning is a continuous per-window style (a small VA
 the XY pad); a learnable null style gives classifier-free guidance. `sample` can clamp a known prefix (the
 inpainting constraint on the flow path), which is how a stream continues its own past without seams.
 
+ext_style_dim (sinres, 2026-11-21): an external per-window condition -- the DDSP model's style row (corpus identity) --
+projected to cond_dim and added to the style code (also to the null style, so CFG stays a guidance on the XY style
+only). The projection is zero-initialised: a prior pretrained without it is unchanged at the start of a fine-tune.
+0 (default) creates no parameters, so existing checkpoints load strictly.
+
 prefix_cond: the field also sees the known prefix and its mask as inputs ([x_t, known * mask, mask]), trained on
 random prefix lengths (prefix_prob of the windows) with the loss on the unknown frames only, so continuing a past is
 learned rather than imposed: the clamp alone left seams (loudness steps 4-6x the inside ones at chunk starts).
@@ -71,8 +76,13 @@ class FiLMResBlock(nn.Module):
 
 class FlowPrior(nn.Module):
   def __init__(self, dim: int = 4, channels: int = 256, n_blocks: int = 16, dilation_cycle: int = 8,
-               style_dim: int = 2, cond_dim: int = 256, t_dim: int = 128, prefix_cond: bool = False):
+               style_dim: int = 2, cond_dim: int = 256, t_dim: int = 128, prefix_cond: bool = False,
+               ext_style_dim: int = 0):
     super().__init__()
+    self.ext_style_dim = int(ext_style_dim)
+    if self.ext_style_dim > 0:
+      self.ext_proj = nn.Linear(self.ext_style_dim, cond_dim)
+      nn.init.zeros_(self.ext_proj.weight); nn.init.zeros_(self.ext_proj.bias)
     self.dim = int(dim)
     self.style_dim = int(style_dim)
     self.prefix_cond = bool(prefix_cond)
@@ -95,6 +105,13 @@ class FlowPrior(nn.Module):
   def style_cond(self, s: torch.Tensor) -> torch.Tensor:
     return self.style_proj(s)
 
+  def ext_cond(self, ext: Optional[torch.Tensor], b: int, device) -> torch.Tensor:
+    """ext [B, ext_style_dim] or [ext_style_dim] -> [B, cond_dim] (zeros when the prior has no external condition)."""
+    if self.ext_style_dim == 0 or ext is None:
+      return torch.zeros(1, 1, device=device)
+    e = ext if ext.dim() == 2 else ext[None].expand(b, -1)
+    return self.ext_proj(e.to(device))
+
   def forward(self, x: torch.Tensor, t: torch.Tensor, style_c: torch.Tensor,
               known: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
     """x [B, D, T], t [B], style_c [B, cond_dim] (projected style or null) -> velocity [B, D, T]; with prefix_cond,
@@ -111,13 +128,13 @@ class FlowPrior(nn.Module):
     return self.out_proj(h)
 
   def flow_loss(self, x1: torch.Tensor, style_dropout: float = 0.1, kl_weight: float = 1e-2,
-                free_bits: float = 0.5, prefix_prob: float = 0.75) -> Tuple[torch.Tensor, Dict[str, float]]:
+                free_bits: float = 0.5, prefix_prob: float = 0.75, ext: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Dict[str, float]]:
     b = x1.shape[0]
     mu, logvar = self.style_enc(x1)
     s = mu + torch.randn_like(mu) * torch.exp(0.5 * logvar)
     sc = self.style_cond(s)
     drop = torch.rand(b, device=x1.device) < style_dropout
-    sc = torch.where(drop[:, None], self.null_style.expand(b, -1), sc)
+    sc = torch.where(drop[:, None], self.null_style.expand(b, -1), sc) + self.ext_cond(ext, b, x1.device)
     x0 = torch.randn_like(x1)
     t = torch.rand(b, device=x1.device)
     xt = (1 - t[:, None, None]) * x0 + t[:, None, None] * x1
@@ -138,12 +155,13 @@ class FlowPrior(nn.Module):
 
   @torch.no_grad()
   def sample(self, style: torch.Tensor, T: int, steps: int = 12, cfg: float = 1.0, temperature: float = 1.0,
-             prefix: Optional[torch.Tensor] = None) -> torch.Tensor:
+             prefix: Optional[torch.Tensor] = None, ext: Optional[torch.Tensor] = None) -> torch.Tensor:
     """Integrate x0 ~ N(0, temperature^2 I) -> x1 for style [B, style_dim]; with prefix [B, D, P] the first P frames
     are clamped to it on the flow path at every step. Returns standardised controls [B, D, T]."""
     b = style.shape[0]
-    sc = self.style_cond(style)
-    null = self.null_style.expand(b, -1)
+    ec = self.ext_cond(ext, b, style.device)
+    sc = self.style_cond(style) + ec
+    null = self.null_style.expand(b, -1) + ec
     x0 = torch.randn(b, self.dim, T, device=style.device) * temperature
     x = x0
     P = 0 if prefix is None else prefix.shape[-1]
