@@ -75,6 +75,14 @@ def extract_corpus(x, fs, hop, n_bank, tkw, block_s=60.0):
   return bank, res
 
 
+def is_power(pred, tgt, eps):
+  """Itakura-Saito on power (advisor reply 6, section 3): d = r - log r - 1, r = (tgt^2 + eps^2) / (pred^2 + eps^2).
+  Its minimiser is the conditional MEAN target power (the 'tied' fit in loss form); log-L1 estimates the median,
+  which is silence for a partial that sounds in under half of the frames sharing the same controls."""
+  r = (tgt * tgt + eps * eps) / (pred * pred + eps * eps)
+  return (r - torch.log(r) - 1.0).mean()
+
+
 def balanced_log_l1(pred, tgt, eps, act):
   e = (torch.log(pred + eps) - torch.log(tgt + eps)).abs()
   m = (tgt > act).to(e.dtype)
@@ -85,7 +93,7 @@ def main():
   cfg_path, out = sys.argv[1], sys.argv[2]
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
-             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1')
+             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -156,7 +164,11 @@ def main():
     p = p.reshape(B, -1, p.shape[-1])
     Tm = min(Tm, p.shape[-1])
     beta = float(opt['beta']) * min(1.0, el / (0.5 * minutes))
-    loss = regress_w * (balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar)) \
+    if opt['loss'] == 'is':
+      reg = is_power(p[:, :K, :Tm], tb[..., :Tm], eb) + is_power(p[:, K:, :Tm], tr[..., :Tm], er)
+    else:
+      reg = balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar)
+    loss = regress_w * reg \
         + model._KLD_WEIGHT * beta * kld
     if audio_w > 0.0:  # PLAUD's own reconstruction loss (its loss list + the synths' aux losses) through the synths
       y = model._synthesize(p.reshape(B, 1, -1, p.shape[-1]))
