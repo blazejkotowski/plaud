@@ -331,6 +331,9 @@ def main():
     beta = float(opt['beta']) * min(1.0, el / (0.5 * minutes))
     if opt['loss'] == 'is':
       reg = is_power(p[:, :K, :Tm], tb[..., :Tm], eb) + is_power(p[:, K:, :Tm], tr[..., :Tm], er)
+    elif opt['loss'] == 'is_l1':   # advisor reply 10, Q4: IS + 0.3 x balanced log-L1 (median-seeking; against filled silent bands)
+      reg = is_power(p[:, :K, :Tm], tb[..., :Tm], eb) + is_power(p[:, K:, :Tm], tr[..., :Tm], er) \
+          + 0.3 * (balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar))
     else:
       reg = balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar)
     loss = regress_w * reg \
