@@ -93,7 +93,7 @@ def main():
   cfg_path, out = sys.argv[1], sys.argv[2]
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
-             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1')
+             beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -128,7 +128,20 @@ def main():
   print(f'corpus {N / fs / 60:.1f} min; features (cached) {t_data:.1f} s; target extraction {t_extract:.1f} s '
         f'({N / fs / t_extract:.0f}x real time)', flush=True)
   bank, res, feat_ctl, audio = bank.to(dev), res.to(dev), feat_ctl.to(dev), audio.to(dev)
-  params = list(model.encoder.parameters()) + list(model.decoder.parameters()) if model.encoder is not None else list(model.decoder.parameters())
+  # which parameters adapt (advisor reply 6, section 4): all = encoder + decoder; decoder = decoder only; head = the output
+  # layer and the template tables only (encoder, bottlenecks, GRU and inter-MLP frozen)
+  if opt['train'] == 'decoder':
+    params = list(model.decoder.parameters())
+  elif opt['train'] == 'head':
+    dec = model.decoder
+    params = list(dec.output_params.parameters()) + [q for q in (getattr(dec, 'template', None),) if isinstance(q, torch.nn.Parameter)] \
+        + list(dec.template_mix.parameters())
+  else:
+    params = list(model.encoder.parameters()) + list(model.decoder.parameters()) if model.encoder is not None else list(model.decoder.parameters())
+  keep = set(id(q) for q in params)
+  for q in model.parameters():
+    q.requires_grad_(id(q) in keep)
+  log_n_params = sum(q.numel() for q in params)
   # (the synths have no trainable parameters in the universal synth)
   optim = torch.optim.Adam(params, lr=float(opt['lr']))
   minutes = float(opt['minutes']); save_at = sorted(float(v) for v in opt['save_at'].split(','))
@@ -138,7 +151,9 @@ def main():
   g = torch.Generator().manual_seed(int(opt['seed']))
   model.train()
   step, hist, t_train = 0, [], time.perf_counter()
-  log = dict(config=cfg_path, opt=opt, targets=tkw, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[])
+  log = dict(config=cfg_path, opt=opt, targets=tkw, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[],
+             trained_params=log_n_params)
+  print(f'training {log_n_params} parameters ({opt["train"]})', flush=True)
   while True:
     el = (time.perf_counter() - t_train) / 60
     if save_at and el >= save_at[0]:
