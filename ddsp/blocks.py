@@ -137,11 +137,15 @@ class VariationalEncoder(nn.Module):
     # Calculate Mel spectrogram (or the log magnitude of every bin)
     melspec = self.spectrum(audio)
 
-    # Expand the Mel spectrogram to match the audio length
-    melspec = F.interpolate(melspec, size = audio.shape[-1], mode = 'nearest')
-
-    # Downsample the input representation
-    x = F.interpolate(melspec, scale_factor = 1/self.resampling_factor, mode = 'linear')
+    # Expand the Mel spectrogram to match the audio length, then downsample the input representation. With wide
+    # inputs (logstft: 1025 bins) the audio-rate tensor of a whole batch overflows int32 and memory: do the same two
+    # interpolations one batch item at a time (identical result).
+    if melspec.shape[0] > 1 and melspec.shape[0] * melspec.shape[1] * audio.shape[-1] > 2 ** 30:
+      x = torch.cat([F.interpolate(F.interpolate(melspec[i:i + 1], size = audio.shape[-1], mode = 'nearest'),
+                                   scale_factor = 1/self.resampling_factor, mode = 'linear') for i in range(melspec.shape[0])], 0)
+    else:
+      melspec = F.interpolate(melspec, size = audio.shape[-1], mode = 'nearest')
+      x = F.interpolate(melspec, scale_factor = 1/self.resampling_factor, mode = 'linear')
 
     # Reshape to [batch_size, signal_length, n_melbands]
     x = x.permute(0, 2, 1)
