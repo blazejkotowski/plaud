@@ -45,6 +45,7 @@ class ScriptedDDSP(nn_tilde.Module):
   feat_smooth: torch.jit.Final[int]
   has_feature_stats: torch.jit.Final[bool]
   has_style_row: torch.jit.Final[bool]
+  template_idx: torch.jit.Final[int]
 
   def __init__(self,
                pretrained: DDSP,
@@ -53,7 +54,8 @@ class ScriptedDDSP(nn_tilde.Module):
                stage2_postnet: torch.nn.Module = None,
                register_encode: bool = True,
                control_stats: Optional[dict] = None,
-               style_row: int = -1):
+               style_row: int = -1,
+               f0_floor: float = 0.0):
     super().__init__()
 
     self.pretrained = pretrained
@@ -138,6 +140,11 @@ class ScriptedDDSP(nn_tilde.Module):
     # Tonal / noisy balance: -1 only the noisy synths, 0 as trained, +1 only the tonal ones (oscillators), loudness kept
     # (DDSP._synthesize). Inert on models with only one kind of synth.
     self.register_attribute("tonal_balance", 0.0)
+    # f0 floor (template models): f0 below it (oscillator units) is set to 0 = unpitched before decoding, as sinres
+    # prior_eval does for prior-played controls (a prior trained with the unpitched-f0 mask leaves f0 noise there).
+    # 0 = off (as trained).
+    self.template_idx = int(getattr(self.pretrained.decoder, 'template_feature', -1))
+    self.register_attribute("f0_floor", float(f0_floor))
     # Flow prior (inert on other priors): Euler steps per chunk (CPU vs detail; ~0.6% of a core per step at buffer
     # 512, applied from the next chunk), and clock divide: every generated control held for clock_div frames (1 = off;
     # one frame = resampling_factor samples).
@@ -256,6 +263,10 @@ class ScriptedDDSP(nn_tilde.Module):
     # latents = self.pretrained.params_to_latents(latents)
     # latents = self.pretrained.denormalize_latents(latents)
     features = features.permute(0, 2, 1)
+    if self.template_idx >= 0 and self.f0_floor[0] > 0:
+      f0 = features[:, :, self.template_idx]
+      features = features.clone()
+      features[:, :, self.template_idx] = torch.where(f0 < self.f0_floor[0], torch.zeros_like(f0), f0)
 
     if self.pretrained.latent_size == 0:
       latents = torch.zeros(latents.size(0), latents.size(1), 1, device=latents.device)
@@ -726,6 +737,15 @@ class ScriptedDDSP(nn_tilde.Module):
   @torch.jit.export
   def set_tonal_balance(self, value: float):
     self.tonal_balance = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_f0_floor(self) -> float:
+    return self.f0_floor[0]
+
+  @torch.jit.export
+  def set_f0_floor(self, value: float):
+    self.f0_floor = (value, )
     return 0
 
   @torch.jit.export
@@ -1446,6 +1466,9 @@ if __name__ == '__main__':
                       help='Export the synth with a FakePrior (no prior trained yet, e.g. to test a new synth)')
   parser.add_argument('--style_row', type=int, default=-1,
                       help='style-conditioned synths: the style row decode() appends to the latents (-1 = off)')
+  parser.add_argument('--f0_floor', type=float, default=0.0,
+                      help='template models: f0 below this (oscillator units) -> 0 before decoding (0 = off; 60 for '
+                           'prior-played unpitched styles)')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
                       help='Skip the dataset feature statistics: no "controls" in <output>.json, and encode() '
                            'outputs zero features. They let encode() and hosts put new audio into the trained '
@@ -1658,7 +1681,7 @@ if __name__ == '__main__':
 
     scripted = ScriptedDDSP(ddsp, prior, config.target_fs, stage2_postnet=stage2,
                             register_encode=config.register_encode, control_stats=control_stats,
-                            style_row=config.style_row).to('cpu')
+                            style_row=config.style_row, f0_floor=config.f0_floor).to('cpu')
     # Registering/scripting the nn~ methods can advance the discrete-prior wrapper's
     # token buffer with junk; clear it so the saved model starts from a clean START.
     if isinstance(prior, PriorDiscreteWrapper):
