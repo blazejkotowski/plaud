@@ -165,7 +165,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -301,9 +301,10 @@ def main():
       json.dump(log, open(os.path.join(out, 'log.json'), 'w'), indent=1)
     if el >= minutes:
       break
-    if float(opt['lr_final']) != 1.0:
-      fr = min(1.0, max(0.0, (el / minutes - 0.7) / 0.3))
-      for g_, b_ in zip(optim.param_groups, base_lrs): g_['lr'] = b_ * (1 - fr * (1 - float(opt['lr_final'])))
+    if float(opt['lr_final']) != 1.0 or int(opt['warmup']) > 0:   # linear warm-up over `warmup` steps; decay over the last 30 %
+      fr = min(1.0, max(0.0, (el / minutes - 0.7) / 0.3)) if float(opt['lr_final']) != 1.0 else 0.0
+      wu = min(1.0, (step + 1) / int(opt['warmup'])) if int(opt['warmup']) > 0 else 1.0
+      for g_, b_ in zip(optim.param_groups, base_lrs): g_['lr'] = b_ * wu * (1 - fr * (1 - float(opt['lr_final'])))
     if opt['sample'] == 'prop':   # advisor reply 7, correction 10: corpora drawn by duration, with a floor per corpus
       ci = torch.multinomial(p_corpus, B, replacement=True, generator=g).tolist()
     else:
