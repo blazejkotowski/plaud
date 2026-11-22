@@ -164,7 +164,7 @@ def main():
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
-             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall',
+             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0',
              cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0')
   tkw = {}
   for kv in sys.argv[3:]:
@@ -274,6 +274,11 @@ def main():
   p_corpus = torch.clamp(p_corpus, min=float(opt['sample_floor']))
   p_corpus = p_corpus / p_corpus.sum()
   minutes = float(opt['minutes']); save_at = sorted(float(v) for v in opt['save_at'].split(','))
+  if float(opt['deadline']) > 0:   # wall-clock deadline (unix s): end by then, whatever loading and extraction took
+    left = max(0.05, (float(opt['deadline']) - time.time()) / 60)
+    if left < minutes:
+      print(f'deadline: {minutes:g} -> {left:.2f} training minutes', flush=True)
+      save_at = sorted({min(v, left) for v in save_at}); minutes = left
   B, Tc = int(opt['batch']), n // hop
   eb, er = 10 ** (-80 / 20), 1e-5
   ab, ar = 10 ** (float(opt['act_bank_db']) / 20), 10 ** (float(opt['act_res_db']) / 20)
