@@ -166,7 +166,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0', steps='0',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0', nest='', kl_w='0', free_bits='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -280,6 +280,7 @@ def main():
   p_corpus = torch.tensor([d['minutes'] for d in corpora], dtype=torch.float64); p_corpus = p_corpus / p_corpus.sum()
   p_corpus = torch.clamp(p_corpus, min=float(opt['sample_floor']))
   p_corpus = p_corpus / p_corpus.sum()
+  nest_ks = [int(v) for v in opt['nest'].split(',') if v]
   minutes = float(opt['minutes']); save_at = sorted(float(v) for v in opt['save_at'].split(','))
   if float(opt['deadline']) > 0:   # wall-clock deadline (unix s): end by then, whatever loading and extraction took
     left = max(0.05, (float(opt['deadline']) - time.time()) / 60)
@@ -342,6 +343,15 @@ def main():
       mu, scale = model.encoder(x)
       z, kld = model.encoder.reparametrize(mu, scale)
       z = model._smooth_latents(z)
+      if float(opt['kl_w']) > 0:   # advisor reply 12: a real KL with free bits per latent (PLAUD's default weight is ~0)
+        sd_ = F.softplus(scale) + 1e-4
+        kl_d = (0.5 * (mu ** 2 + sd_ ** 2 - 2 * torch.log(sd_) - 1)).mean(dim=(0, 1))   # [latents], nats per frame
+        kld_fb = torch.clamp(kl_d, min=float(opt['free_bits'])).sum()
+    if nest_ks:   # nested dropout (advisor replies 11-12): half the chunks keep only their first k latents, k from nest=
+      keep = torch.full((B,), z.shape[-1], device=dev)
+      pick = (torch.rand(B, generator=g) < 0.5).to(dev)
+      keep[pick] = torch.tensor(nest_ks, device=dev)[torch.randint(0, len(nest_ks), (int(pick.sum()),), generator=g).to(dev)]
+      z = z * (torch.arange(z.shape[-1], device=dev)[None, None, :] < keep[:, None, None]).to(z.dtype)
     Tm = min(z.shape[1], f.shape[1]); z, f = z[:, :Tm], f[:, :Tm]
     if model.style_emb is not None:
       z = model._with_style(z, torch.tensor(sty, device=dev))
@@ -357,7 +367,7 @@ def main():
     else:
       reg = balanced_log_l1(p[:, :K, :Tm], tb[..., :Tm], eb, ab) + balanced_log_l1(p[:, K:, :Tm], tr[..., :Tm], er, ar)
     loss = regress_w * reg \
-        + model._KLD_WEIGHT * beta * kld
+        + (float(opt['kl_w']) * kld_fb if float(opt['kl_w']) > 0 and not int(opt['cache_encoder']) else model._KLD_WEIGHT * beta * kld)
     if audio_w > 0.0:  # PLAUD's own reconstruction loss (its loss list + the synths' aux losses) through the synths
       y = model._synthesize(p.reshape(B, 1, -1, p.shape[-1]))
       Ny = min(y.shape[-1], x.shape[-1])
