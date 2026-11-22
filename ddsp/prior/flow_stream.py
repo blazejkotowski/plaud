@@ -237,6 +237,8 @@ def build_wrapper(path: str, steps: int = 24, hop: int = 128, context: int = 256
   # training windows: the held-out ones are each file's last 5% (fades, endings), which skewed the pad quiet (harbour
   # loudness -0.62 vs -0.12 real std over 16 passages)
   va = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "train")
+  if not va.x:   # short files (4-s notes) leave the tail split no training window: use every window
+    va = Windows(c["trajs"], c["mean"], c["std"], fa["seq_len"], "all")
   g = torch.Generator().manual_seed(0)
   with torch.no_grad():
     S = torch.cat([flow.encode_style(va.batch(64, g)) for _ in range(max(1, n_styles // 64))])

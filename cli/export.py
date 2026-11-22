@@ -44,6 +44,7 @@ class ScriptedDDSP(nn_tilde.Module):
   enc_delay: torch.jit.Final[int]
   feat_smooth: torch.jit.Final[int]
   has_feature_stats: torch.jit.Final[bool]
+  has_style_row: torch.jit.Final[bool]
 
   def __init__(self,
                pretrained: DDSP,
@@ -51,10 +52,18 @@ class ScriptedDDSP(nn_tilde.Module):
                target_fs: float = 16000.0,
                stage2_postnet: torch.nn.Module = None,
                register_encode: bool = True,
-               control_stats: Optional[dict] = None):
+               control_stats: Optional[dict] = None,
+               style_row: int = -1):
     super().__init__()
 
     self.pretrained = pretrained
+    # Style-conditioned models (n_styles > 0): decode() appends this fixed style row to the latents, as training's
+    # _with_style does. -1 = off (models without styles; a style model cannot decode without it).
+    self.has_style_row = style_row >= 0 and getattr(pretrained, 'style_emb', None) is not None
+    if self.has_style_row:
+      self.register_buffer('style_vec', pretrained.style_emb.weight[style_row].detach().clone().float())
+    else:
+      self.register_buffer('style_vec', torch.zeros(1))
     # Export is inference-only; the post-net's streaming cached convs write state buffers in-place,
     # which autograd forbids while any param requires grad — freeze before nn_tilde's test forward.
     self.pretrained.requires_grad_(False)
@@ -250,6 +259,8 @@ class ScriptedDDSP(nn_tilde.Module):
 
     if self.pretrained.latent_size == 0:
       latents = torch.zeros(latents.size(0), latents.size(1), 1, device=latents.device)
+    if self.has_style_row:
+      latents = torch.cat([latents, self.style_vec.view(1, 1, -1).expand(latents.size(0), latents.size(1), -1)], dim=-1)
 
     synth_params = self.pretrained.decoder(features, latents)
     audio = self.pretrained._synthesize(synth_params, waveshaping_factor=self.waveshaping[0], limit_components=self.limit_components[0],
@@ -1433,6 +1444,8 @@ if __name__ == '__main__':
   parser.add_argument('--flow_steps', type=int, default=24, help='flow prior: Euler steps per chunk')
   parser.add_argument('--no_prior', dest='no_prior', action='store_true', default=False,
                       help='Export the synth with a FakePrior (no prior trained yet, e.g. to test a new synth)')
+  parser.add_argument('--style_row', type=int, default=-1,
+                      help='style-conditioned synths: the style row decode() appends to the latents (-1 = off)')
   parser.add_argument('--no_control_stats', dest='control_stats', action='store_false', default=True,
                       help='Skip the dataset feature statistics: no "controls" in <output>.json, and encode() '
                            'outputs zero features. They let encode() and hosts put new audio into the trained '
@@ -1644,7 +1657,8 @@ if __name__ == '__main__':
         print(f"control stats unavailable ({e}): encode() will output zero features")
 
     scripted = ScriptedDDSP(ddsp, prior, config.target_fs, stage2_postnet=stage2,
-                            register_encode=config.register_encode, control_stats=control_stats).to('cpu')
+                            register_encode=config.register_encode, control_stats=control_stats,
+                            style_row=config.style_row).to('cpu')
     # Registering/scripting the nn~ methods can advance the discrete-prior wrapper's
     # token buffer with junk; clear it so the saved model starts from a clean START.
     if isinstance(prior, PriorDiscreteWrapper):
