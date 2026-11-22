@@ -42,6 +42,7 @@ def build_model(cfg, control_space, device, n_styles=0):
     template_below=int(getattr(cfg.model, 'template_below', 120)),
     learning_rate=float(cfg.model.learning_rate), perceptual_loss_weight=float(getattr(cfg.model, 'perceptual_loss_weight', 0.0)),
     plateau_patience=int(cfg.model.plateau_patience), capacity=int(cfg.model.capacity),
+    decoder_capacity=int(getattr(cfg.model, 'decoder_capacity', 0) or 0),
     losses=[dict(l) for l in getattr(cfg, 'losses', [])], adversarial_loss=False,
     adv_g_start_epoch=int(cfg.adversarial.schedule.g_start_epoch), adv_d_start_epoch=int(cfg.adversarial.schedule.d_start_epoch),
     adv_gen_weight=float(cfg.adversarial.weights.gen), adv_disc_weight=float(cfg.adversarial.weights.disc),
@@ -165,7 +166,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0', steps='0',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -181,6 +182,8 @@ def main():
     torch.set_num_threads(int(opt['gpu_threads']))
   os.makedirs(out, exist_ok=True)
   cfg = OmegaConf.load(cfg_path)
+  if int(opt['dec_capacity']) > 0:   # a wider (or narrower) decoder on the config's encoder
+    cfg.model.decoder_capacity = int(opt['dec_capacity'])
   if int(opt['latent_dim']) > 0:   # model with another latent width; corpora still load through their own configs (caches reused)
     for c_ in cfg.model.control_space:
       if c_.name == 'latents': c_.dim = int(opt['latent_dim'])
@@ -201,7 +204,11 @@ def main():
     for k_, v_ in list(sd.items()):
       if k_ in own and own[k_].shape != v_.shape and k_.startswith('style_emb'):
         w_ = own[k_].clone(); w_[:v_.shape[0]] = v_; sd[k_] = w_
-    model.load_state_dict(sd)
+    if int(opt['init_partial']):   # load only what fits (P4-wide: P3's encoder and style table, a fresh wider decoder)
+      skipped = [k_ for k_, v_ in sd.items() if k_ not in own or own[k_].shape != v_.shape]
+      sd = {k_: v_ for k_, v_ in sd.items() if k_ not in skipped}
+      print(f'init_partial: {len(sd)} tensors loaded, {len(skipped)} left at init (e.g. {skipped[:3]})', flush=True)
+    model.load_state_dict(sd, strict=not int(opt['init_partial']))
     if int(opt['style_init']) >= 0 and model.style_emb is not None:   # advisor reply 7, item 4: new rows start from a pretrained style
       with torch.no_grad():
         n_pre = max(v_.shape[0] for k_, v_ in torch.load(opt['init'], map_location='cpu', weights_only=False)['state_dict'].items() if k_.startswith('style_emb'))

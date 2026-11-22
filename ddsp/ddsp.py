@@ -110,6 +110,7 @@ class DDSP(L.LightningModule):
     - encoder_n_fft: int, FFT size of the 'logmel' / 'logstft' encoder inputs
     - decoder_gru_layers: int, GRU layers in decoder
     - capacity: int, base capacity multiplier
+    - decoder_capacity: int, the decoder's capacity multiplier alone (0 = capacity; a wider decoder on a given encoder)
     - learning_rate: float, optimizer LR
     - losses: List[Dict], configurable reconstruction loss entries (e.g., MRSTFT)
     - streaming: bool, streaming mode
@@ -143,6 +144,7 @@ class DDSP(L.LightningModule):
                transient_synth: int = -1,
                transient_gate_index: int = -1,
                capacity: int = 64,
+               decoder_capacity: int = 0,
                resampling_factor: int = 32,
                learning_rate: float = 1e-3,
                losses: List[Dict[Any, Any]] = [],
@@ -311,7 +313,7 @@ class DDSP(L.LightningModule):
       latent_size=max(self.latent_size, 1) + self.style_dim,
       n_features=max(self.feature_dim, 1),
       n_channels=n_channels,
-      layer_sizes=(np.array(decoder_ratios)*capacity).tolist(),
+      layer_sizes=(np.array(decoder_ratios)*(decoder_capacity if decoder_capacity > 0 else capacity)).tolist(),   # 0 = capacity
       gru_layers=decoder_gru_layers,
       temporal_stride=decoder_temporal_stride,
       streaming=streaming,
