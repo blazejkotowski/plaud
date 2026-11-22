@@ -164,7 +164,7 @@ def main():
   cfg_path_global[0] = cfg_path
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
-             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0',
+             corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0', steps='0',
              cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0')
   tkw = {}
   for kv in sys.argv[3:]:
@@ -288,13 +288,17 @@ def main():
   # clock=cpu: the budget is the process's CPU time / threads (robust to other jobs on the machine); wall time is logged too
   n_thr = torch.get_num_threads()
   clk = (lambda: (time.process_time() - c_train) / n_thr / 60) if opt['clock'] == 'cpu' else (lambda: (time.perf_counter() - t_train) / 60)
+  unit = 'min'
+  if int(opt['steps']) > 0:   # fixed step budget: the clock counts steps (warm-up, decay and the save are in steps), so recipe
+    minutes, save_at, unit = float(opt['steps']), [float(opt['steps'])], 'steps'   # comparisons do not depend on machine load
+    clk = lambda: float(step)
   log = dict(config=cfg_path, opt=opt, targets=tkw, corpora=specs, corpus_min=N / fs / 60, t_features=t_data, t_extract=t_extract, saves=[],
              trained_params=log_n_params)
   print(f'training {log_n_params} parameters ({opt["train"]})', flush=True)
   while True:
     el = clk()
     if save_at and el >= save_at[0]:
-      tag = f'{save_at.pop(0):g}min'
+      tag = f'{save_at.pop(0):g}{unit}'
       ck = os.path.join(out, f'{tag}.ckpt')
       torch.save({'state_dict': model.state_dict(), 'hyper_parameters': dict(model.hparams),
                   'pytorch-lightning_version': L.__version__, 'epoch': 0, 'global_step': step}, ck)
