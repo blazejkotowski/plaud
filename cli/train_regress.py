@@ -165,7 +165,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -181,6 +181,9 @@ def main():
     torch.set_num_threads(int(opt['gpu_threads']))
   os.makedirs(out, exist_ok=True)
   cfg = OmegaConf.load(cfg_path)
+  if int(opt['latent_dim']) > 0:   # model with another latent width; corpora still load through their own configs (caches reused)
+    for c_ in cfg.model.control_space:
+      if c_.name == 'latents': c_.dim = int(opt['latent_dim'])
   fs, hop = int(cfg.audio.fs), int(cfg.model.resampling_factor)
   n = int(fs * float(cfg.audio.chunk_duration_s)); n = n // hop * hop
   cs = build_control_space(cfg.model.control_space)
