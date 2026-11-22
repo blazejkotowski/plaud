@@ -98,7 +98,8 @@ def main():
     return out
   dim_w = make_dw(c)
   bf = a.val_split == "files"
-  tr = Windows(c["trajs"], mean, std, a.seq_len, "train", ext=ext, by_file=bf, dim_w=dim_w)
+  # with --val-cache the validation data is separate, so the whole training cache trains (4-s notes cannot spare frames)
+  tr = Windows(c["trajs"], mean, std, a.seq_len, "all" if a.val_cache else "train", ext=ext, by_file=bf, dim_w=dim_w)
   if a.val_cache:   # a separate held-out cache, standardised with the same statistics
     vc = torch.load(a.val_cache, weights_only=False)
     va = Windows(vc["trajs"], mean, std, a.seq_len, "all", ext=vc.get("ext") if a.ext_style else None, dim_w=make_dw(vc))
