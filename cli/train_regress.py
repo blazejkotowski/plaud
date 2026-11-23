@@ -166,7 +166,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0', steps='0',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0', nest='', kl_w='0', free_bits='0', max_minutes='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0', nest='', kl_w='0', free_bits='0', max_minutes='0', feat_drop='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -358,6 +358,8 @@ def main():
       keep[pick] = torch.tensor(nest_ks, device=dev)[torch.randint(0, len(nest_ks), (int(pick.sum()),), generator=g).to(dev)]
       z = z * (torch.arange(z.shape[-1], device=dev)[None, None, :] < keep[:, None, None]).to(z.dtype)
     Tm = min(z.shape[1], f.shape[1]); z, f = z[:, :Tm], f[:, :Tm]
+    if float(opt['feat_drop']) > 0:   # latent-bypass test: zero the explicit controls for a share of the chunks (1 = latent only)
+      f = f * (torch.rand(B, generator=g) >= float(opt['feat_drop'])).to(dev, f.dtype)[:, None, None]
     if model.style_emb is not None:
       z = model._with_style(z, torch.tensor(sty, device=dev))
     p = model.decoder(f, z)
