@@ -166,7 +166,7 @@ def main():
   opt = dict(device='cpu', threads='8', minutes='20', batch='6', lr='1e-3', save_at='0.5,1,2,5,10,20', seed='0',
              beta='0.001', act_bank_db='-60', act_res_db='-80', init='', audio_w='0', regress_w='1', loss='l1', train='all',
              corpora='', style='-1', n_styles='0', style_init='-1', teacher='', teacher_cfg='', sample='uniform', sample_floor='0.1', clock='wall', deadline='0', steps='0',
-             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0', nest='', kl_w='0', free_bits='0')
+             cache_encoder='0', gpu_threads='0', ema='0', lr_final='1', lr_style='0', target_cache='', latent_dim='0', warmup='0', dec_capacity='0', init_partial='0', nest='', kl_w='0', free_bits='0', max_minutes='0')
   tkw = {}
   for kv in sys.argv[3:]:
     k, v = kv.split('=')
@@ -220,6 +220,11 @@ def main():
     d = load_corpus(c['config'], {**tkw, **c.get('targets', {})}, int(c.get('pitched', 1)), K,
                     teacher=(opt['teacher'] + '::' + opt['teacher_cfg']) if opt['teacher'] else '')
     d['style'] = int(c['style'])
+    if float(opt['max_minutes']) > 0 and d['minutes'] > float(opt['max_minutes']):   # broad pretraining: keep the first N minutes
+      n_ = int(float(opt['max_minutes']) * 60 * fs) // hop * hop                       # of each corpus (caches are reused whole)
+      d['audio'] = d['audio'][:n_]
+      for k_ in ('feat', 'bank', 'res'): d[k_] = d[k_][:, :n_ // hop]
+      d['minutes'] = n_ / fs / 60
     for k_ in ('feat', 'bank', 'res', 'audio'):
       d[k_] = d[k_].to(dev)
     corpora.append(d)
