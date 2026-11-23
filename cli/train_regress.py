@@ -224,7 +224,7 @@ def main():
       n_ = int(float(opt['max_minutes']) * 60 * fs) // hop * hop                       # of each corpus (caches are reused whole)
       d['audio'] = d['audio'][:n_]
       for k_ in ('feat', 'bank', 'res'): d[k_] = d[k_][:, :n_ // hop]
-      d['minutes'] = n_ / fs / 60
+      d['minutes'] = n_ / fs / 60; d['T'] = min(int(d['T']), n_ // hop)
     for k_ in ('feat', 'bank', 'res', 'audio'):
       d[k_] = d[k_].to(dev)
     corpora.append(d)
