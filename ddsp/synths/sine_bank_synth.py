@@ -1,11 +1,11 @@
 import math
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
 
 from .synths import BaseSynth, register_synth
-from .stft_synth import Harmoniser, limit_mask
+from .stft_synth import Harmoniser, bend_in_range, limit_mask, range_mask_frames
 
 
 @register_synth
@@ -22,12 +22,19 @@ class SineBankSynth(BaseSynth):
   StftSynth's frame centres; streaming has no lookahead, so the ramp ends there and the output is stream_delay samples
   late (>= hop; set it to the StftSynth's latency, n_fft / 2, to keep the two aligned).
 
-  Bends act on the grid as StftSynth's on its bins (stretch, warp, roll map each oscillator's frequency to a source
-  frequency), so tones and noise move together; harmonise snaps the oscillators' power to the held notes (Harmoniser,
-  as StftSynth's bins); limit_components keeps the loudest oscillators. waveshaping_factor is the shape knob ('Shape'): every oscillator's sine morphs toward a square wave as in the earlier synths (lerp(sin,
-  tanh(g sin), w), drive g = 20 w / (1 - w)), kept at the same RMS, so the loudness holds. The shaped period is played from
-  its Fourier series, odd harmonics 1..9 (one more matrix product per harmonic: ~5x the oscillator cost while the knob is
-  up), each oscillator's harmonics only below 0.45 fs; the knob at 0 is the plain sine bank.
+  Bends act on the oscillators' levels as StftSynth's on its bins, so tones and noise move together. Stretch maps each
+  oscillator's frequency to a source frequency (f / 2^stretch, 0 off the grid). The others act within the bend range
+  (bend_range_lo / hi in Hz: the oscillators in [lo, hi], default the whole bank): warp, then roll, by oscillator index
+  (see bend_in_range: roll turns the range among itself, roll 1 = one turn; warp is a power curve on the position in the
+  range, edges fixed); harmonise snaps the oscillators' power to the held notes (Harmoniser, as StftSynth's bins) and Shape
+  acts on the range only, through a mask ramped over 6 oscillators (60 cents) inside each edge, which follows a moving
+  edge across the call's frames when streaming. Then limit_components keeps the loudest oscillators.
+  waveshaping_factor is the shape knob ('Shape'): the sine morphs toward a square wave as in the earlier synths
+  (lerp(sin, tanh(g sin), w), drive g = 20 w / (1 - w)), kept at the same RMS, so the loudness holds. The shaped period
+  is played from its Fourier series, odd harmonics 1..9 (one more matrix product per harmonic: ~5x the oscillator cost
+  while the knob is up), each oscillator's harmonics only below 0.45 fs; the knob at 0 is the plain sine bank. With a
+  bend range, each oscillator's harmonic weights are the plain sine's and the shaped sine's mixed by its mask value,
+  at the same power, and only the oscillators in the range play harmonics.
 
   Arguments:
     - f_lo, f_hi: the grid's range in Hz (oscillators at or above fs / 2 are dropped)
@@ -94,6 +101,12 @@ class SineBankSynth(BaseSynth):
     self.register_buffer('_ws_hs', torch.tensor(hs, dtype=torch.float32), persistent=False)
     self.register_buffer('_ws_cf', torch.zeros(pair_idx.shape[0]), persistent=False)
     self._ws_cached: float = -1.0
+    self._ws_b1: float = 1.0                                                     # the shaped sine's h = 1 weight
+    # bend range: the last streaming call's range (oscillators [a, b)), and the pairs / table playing a range (cached)
+    self._rng_prev: List[int] = [-1, -1]
+    self._sel_key: List[int] = [-1, -1, -1, -1]
+    self.register_buffer('_sel', torch.zeros(0, dtype=torch.long), persistent=False)
+    self.register_buffer('_table_sel', torch.zeros(0, 0), persistent=False)
     # streaming state: the phase at the next frame's start, the last frame's levels, the delay line
     self.register_buffer('_theta', torch.zeros(0, 0, dtype=torch.float64, device='cpu'), persistent=False)
     self.register_buffer('_a_prev', torch.zeros(0, 0, device='cpu'), persistent=False)
@@ -130,16 +143,11 @@ class SineBankSynth(BaseSynth):
     """Samples of delay when streaming (offline output is aligned with the analysis)."""
     return self._delay
 
-  def _bend(self, a: torch.Tensor, spectral_roll: float, spectral_stretch: float, spectral_warp: float) -> torch.Tensor:
-    """Each oscillator takes the level at its source frequency (linear between grid points, 0 off the grid)."""
+  def _stretch(self, a: torch.Tensor, spectral_stretch: float) -> torch.Tensor:
+    """Each oscillator takes the level at its source frequency f / 2^stretch (linear between grid points, 0 off the
+    grid)."""
     f = self._freqs
-    top = float(self._fs) / 2.0
-    if spectral_roll != 0.0:
-      f = torch.remainder(f - max(0.0, min(spectral_roll, 1.0)) * top, top)
-    if spectral_warp != 0.0:
-      f = top * torch.pow(f / top, 1.0 / (2.0 ** max(-2.0, min(spectral_warp, 2.0))))
-    if spectral_stretch != 0.0:
-      f = f / (2.0 ** max(-2.0, min(spectral_stretch, 2.0)))
+    f = f / (2.0 ** max(-2.0, min(spectral_stretch, 2.0)))
     K = self._K
     j = 1200.0 * torch.log2(torch.clamp(f, min=1.0e-3) / self._f_lo) / self._step
     inside = ((j >= 0.0) & (j <= float(K - 1))).to(a.dtype).view(1, K, 1)
@@ -150,6 +158,50 @@ class SineBankSynth(BaseSynth):
     i1l = torch.clamp(i0l + 1, 0, K - 1)
     a0 = a.index_select(1, i0l)
     return (a0 + (a.index_select(1, i1l) - a0) * frac) * inside
+
+  def _range(self, lo: float, hi: float) -> Tuple[int, int]:
+    """The bend range [lo, hi] Hz as oscillators [a, b) (fs / 2 and above: to the top)."""
+    if hi < lo:
+      lo, hi = hi, lo
+    a = 0
+    b = self._K
+    if lo > 0.0:
+      a = int(torch.searchsorted(self._freqs, torch.full([1], lo, dtype=torch.float64, device=self._freqs.device))[0])
+    if hi < float(self._fs) / 2.0:
+      b = int(torch.searchsorted(self._freqs, torch.full([1], hi, dtype=torch.float64, device=self._freqs.device),
+                                 right=True)[0])
+    return a, b
+
+  @torch.jit.export
+  def bend_levels(self, a: torch.Tensor, spectral_roll: float, spectral_stretch: float, spectral_warp: float,
+                  harmonise_amount: float, harmonise_notes: int, harmonise_focus: float,
+                  harmonise_cents: Optional[List[float]], ra: int, rb: int, m: torch.Tensor) -> torch.Tensor:
+    """The bends on the levels a [B, K, T]: stretch, then warp and roll within the range's oscillators [ra, rb), then
+    harmonise, blended by the range mask m [K, T + 1] (column t + 1 for frame t; empty: the whole bank)."""
+    if spectral_stretch != 0.0:
+      a = self._stretch(a, spectral_stretch)
+    a = bend_in_range(a, ra, rb, spectral_roll, spectral_warp)
+    if m.numel() > 0 and harmonise_amount > 0.0 and (harmonise_notes & 4095) != 0:
+      mh = m[:, 1:].unsqueeze(0).to(a.dtype)
+      h = self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
+      return h * mh + a * (1.0 - mh)
+    return self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
+
+  @torch.jit.export
+  def bend_range(self, lo: float, hi: float) -> Tuple[int, int]:
+    return self._range(lo, hi)
+
+  def _range_pairs(self, a0: int, b0: int, a: int, b: int):
+    """The (oscillator, harmonic) pairs a range plays: every oscillator's h = 1, the other harmonics of the oscillators
+    in [a0, b0) or [a, b); and their rows of the table (cached until the range moves)."""
+    if self._sel_key != [a0, b0, a, b] or self._sel.device != self._pair_idx.device:
+      k = self._pair_idx
+      on = (self._pair_h == 1.0) | ((k >= a) & (k < b)) | ((k >= a0) & (k < b0))
+      sel = torch.nonzero(on).view(-1)
+      P = self._pair_idx.shape[0]
+      self._sel = sel
+      self._table_sel = self._table_ws.index_select(0, torch.cat([sel, sel + P]))
+      self._sel_key = [a0, b0, a, b]
 
   def _shape_coefs(self, ws: float) -> torch.Tensor:
     """The shaped sine's harmonic weights per pair (cached until the knob moves): the sine coefficients of
@@ -162,6 +214,7 @@ class SineBankSynth(BaseSynth):
       b = (wv.view(1, -1) * torch.sin(self._ws_hs.view(-1, 1) * self._ws_phi.view(1, -1))).mean(1) * 2.0
       b = b / torch.sqrt((b * b).sum() + 1.0e-12)
       self._ws_cf = b.index_select(0, self._pair_hid)
+      self._ws_b1 = float(b[0])
       self._ws_cached = ws
     return self._ws_cf
 
@@ -169,17 +222,30 @@ class SineBankSynth(BaseSynth):
               limit_mode: int = 0, spectral_roll: float = 0.0, spectral_stretch: float = 0.0,
               spectral_warp: float = 0.0, harmonise_amount: float = 0.0, harmonise_notes: int = 0,
               harmonise_focus: float = 0.0, partial_merge: bool = True,
-              harmonise_cents: Optional[List[float]] = None) -> torch.Tensor:
+              harmonise_cents: Optional[List[float]] = None, bend_range_lo: float = 0.0,
+              bend_range_hi: float = 24000.0) -> torch.Tensor:
     """
     Args:
       - parameters: torch.Tensor[batch_size, n_oscillators, n_frames], amplitudes
+      - bend_range_lo, bend_range_hi: the bend range in Hz (default: the whole bank; fs / 2 and above: to the top)
     Returns:
       - signal: torch.Tensor[batch_size, 1, n_frames * hop]
     """
     a = parameters
-    if spectral_roll != 0.0 or spectral_stretch != 0.0 or spectral_warp != 0.0:
-      a = self._bend(a, spectral_roll, spectral_stretch, spectral_warp)
-    a = self._harmoniser(a, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
+    K = self._K
+    ra, rb = self._range(bend_range_lo, bend_range_hi)
+    ra0, rb0 = ra, rb
+    if self._streaming:
+      if self._rng_prev[0] >= 0:
+        ra0, rb0 = self._rng_prev[0], self._rng_prev[1]
+      self._rng_prev = [ra, rb]
+    # the range's mask is trivial (all ones, still): Shape and harmonise as without a range, bit for bit
+    whole = ra == 0 and rb == K and ra0 == ra and rb0 == rb
+    m = torch.ones(0, 0)
+    if not whole:
+      m = range_mask_frames(K, ra0, rb0, ra, rb, 6, a.shape[2], a.device)              # [K, T + 1]
+    a = self.bend_levels(a, spectral_roll, spectral_stretch, spectral_warp, harmonise_amount, harmonise_notes,
+                         harmonise_focus, harmonise_cents, ra, rb, m)
     if limit_components > 0.0:
       a = a * limit_mask(a, limit_components, limit_mode)
     B, K, T = a.shape
@@ -205,7 +271,24 @@ class SineBankSynth(BaseSynth):
       a0 = a                                                                    # the ramp starts on each frame
       a1 = torch.cat([a[:, :, 1:], a[:, :, -1:]], 2)
     ws = max(0.0, min(waveshaping_factor, 1.0))
-    if ws > 0.0:
+    if ws > 0.0 and not whole and not (ra >= rb and ra0 >= rb0):
+      # Shape on the range only: pair (k, h) plays a_k c_kh, c_k the plain sine's weights (1 on h = 1) and the shaped
+      # ones b_h mixed by the oscillator's mask m_k, at unit power: |(1 - m) e_1 + m b|^2 = (1 - m)^2 + 2 m (1 - m) b_1 + m^2
+      cf = self._shape_coefs(ws)
+      self._range_pairs(ra0, rb0, ra, rb)
+      sel = self._sel
+      pidx = self._pair_idx.index_select(0, sel)
+      ph = self._pair_h.index_select(0, sel)
+      mp = m.index_select(0, pidx)                                                       # [P', T + 1]
+      b1 = self._ws_b1
+      c = (torch.where((ph == 1.0).view(-1, 1), 1.0 - mp, torch.zeros_like(mp)) + mp * cf.index_select(0, sel).view(-1, 1)) \
+          / torch.sqrt((1.0 - mp) ** 2 + 2.0 * b1 * mp * (1.0 - mp) + mp * mp)
+      c = c.to(a.dtype)
+      th = torch.remainder(theta.index_select(1, pidx) * ph.view(1, -1, 1), two_pi)
+      a0 = a0.index_select(1, pidx) * c[:, :T].unsqueeze(0)
+      a1 = a1.index_select(1, pidx) * c[:, 1:].unsqueeze(0)
+      table = self._table_sel
+    elif ws > 0.0 and whole:
       # the shaped period's harmonics: pair (k, h) plays amplitude a_k b_h at h times oscillator k's phase and frequency
       cf = self._shape_coefs(ws)
       th = torch.remainder(theta.index_select(1, self._pair_idx) * self._pair_h.view(1, -1, 1), two_pi)

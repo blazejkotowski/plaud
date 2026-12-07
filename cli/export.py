@@ -115,6 +115,10 @@ class ScriptedDDSP(nn_tilde.Module):
     self.register_attribute("spectral_roll", 0.0)
     self.register_attribute("spectral_stretch", 0.0)
     self.register_attribute("spectral_warp", 0.0)
+    # Bend range in Hz (default the whole spectrum, 0 to fs / 2): warp, roll, harmonise and Shape on the oscillators act
+    # within it only (SineBankSynth / StftSynth; DDSP._synthesize).
+    self.register_attribute("bend_range_lo", 0.0)
+    self.register_attribute("bend_range_hi", float(self.pretrained.fs) / 2.0)
     # Harmonise: snap the bands to held notes. harmonise_notes is a 12-bit pitch-class mask (C = 1,
     # C# = 2, ... B = 2048) sent as a float; 0 = off. Focus 0 = soft peaks, 1 = one band per note.
     self.register_attribute("harmonise_amount", 0.0)
@@ -261,7 +265,8 @@ class ScriptedDDSP(nn_tilde.Module):
                                                          self.harmonise_cents_3[0], self.harmonise_cents_4[0], self.harmonise_cents_5[0],
                                                          self.harmonise_cents_6[0], self.harmonise_cents_7[0], self.harmonise_cents_8[0],
                                                          self.harmonise_cents_9[0], self.harmonise_cents_10[0], self.harmonise_cents_11[0]],
-                                        tonal_balance=self.tonal_balance[0])
+                                        tonal_balance=self.tonal_balance[0], bend_range_lo=self.bend_range_lo[0],
+                                        bend_range_hi=self.bend_range_hi[0])
     # print("Audio shape before interpolation:", audio.shape)
 
     # Stage-2 faithful post-net: transform the synth output, conditioned on the full control
@@ -548,6 +553,24 @@ class ScriptedDDSP(nn_tilde.Module):
   @torch.jit.export
   def set_spectral_warp(self, value: float):
     self.spectral_warp = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_bend_range_lo(self) -> float:
+    return self.bend_range_lo[0]
+
+  @torch.jit.export
+  def set_bend_range_lo(self, value: float):
+    self.bend_range_lo = (value, )
+    return 0
+
+  @torch.jit.export
+  def get_bend_range_hi(self) -> float:
+    return self.bend_range_hi[0]
+
+  @torch.jit.export
+  def set_bend_range_hi(self, value: float):
+    self.bend_range_hi = (value, )
     return 0
 
   @torch.jit.export

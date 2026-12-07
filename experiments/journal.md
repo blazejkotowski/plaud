@@ -1312,3 +1312,39 @@ Stage 2: streaming nn~ "prior" export with the PriorDiscreteWrapper inlets, <= ~
   an export, scoring and a flow training running). jukebox_jazz flow: onsets 1.3/s (real 1.6), seams 1.0-1.13; render.py --real now
   uses every window of a file (split "all"): jukebox's files are ~28 s, the 16 s real windows had no room beside the held-out tail.
   All eight factory models are packed in ~/Downloads/plaud_univ_flow/ (01-08). Not done: the listening-page clips for 04-08.
+
+## 2026-12-07 Spectral roll by index on the oscillators; one bend range for roll, warp, Shape, harmonise
+- Bug: SineBankSynth rolled in Hz, wrapping at fs / 2 (24 kHz) on a 30 Hz-6 kHz bank: the spectrum squeezed upward
+  on a log axis (100 Hz -> 2.5 kHz, 1 kHz -> 3.4 kHz at roll 0.1), what passed 6 kHz was lost and nothing wrapped back at
+  the bottom. Now roll turns the bank by oscillator index, as StftSynth and the noise-band synth always did: output k
+  reads (k - roll K) mod K, linear between neighbours (stft_synth.bend_in_range); roll 1 = one turn (918 oscillators,
+  ~7.6 octaves).
+- Bend range: bend_range_lo / bend_range_hi (Hz, default 0 / fs/2), added last to forward / _synthesize, nn~
+  attributes with get_ / set_. Oscillators [searchsorted(lo), searchsorted(hi, right)); bins ceil(lo / bin_hz) ..
+  floor(hi / bin_hz). Warp, then roll, map the range onto itself (warp: u' = u^(1 / 2^warp) on the position in the
+  range, edges fixed; same sign as before: > 0 darker). Shape on the oscillators and harmonise are blended by a mask (1
+  inside, ramped over 6 oscillators inside each interior edge; 2 bins for the noise part's harmonise), which moves across
+  the call's frames when the range changes while streaming. Per-oscillator Shape: each oscillator's harmonic weights
+  are (1 - m) e_1 + m b, normalised to unit power; only the range's oscillators play harmonics h > 1 (pairs and table
+  rows cached per range). The noise part's Shape (output saturation, time domain) is left global: no clean way to limit
+  it to a band. Stretch unchanged (no range), on its way out of the plugin's interface.
+- Bit for bit: with every bend at 0, and with stretch / Shape / harmonise / limit at the default range, SineBankSynth and
+  StftSynth give the pre-change output (24 renders, offline and streamed; the default range takes the old code paths).
+- tests/test_sine_bank_bends.py (5 tests): roll / warp / range positions as in the brief (100 -> 559 / 8.2; range
+  329..727, 400 -> 599.5 / 360.1, bins 5..42, bin 20 -> 39), warp edges / order / identity, Shape in range = plain sines
+  outside + whole-bank Shape inside, level held on the ramp, harmonise outside unchanged, 10 s streamed sweeps (roll,
+  warp, edge 100 Hz -> 3 kHz at Shape 0.8) finite and click-free. Click measure: the loudest 5 ms block's energy above
+  14 kHz over the mean (test oscillators < 1.3 kHz). The second-difference measure tried first missed even a hard edge;
+  this one shows it (1.4e-4 without the edge glide vs 1.7e-8 with it, static renders 1.7e-8). Roll / warp sweeps ~1e-7
+  (-69 dB): the levels read change each call. Repo suite: 25 pass; test_prior_exporter / test_prior_integration fail as
+  before the change (IndexError in prior/lmdb_cache.py).
+- All eight factory flow models hold SineBankSynth + StftSynth; re-exported (experiments/factory_univ/reexport_v2.sh:
+  drone e449 / percussion e394 / harbour e349 + research flow priors, factory_univ e224 / e209 / e169 / e159 / e194 +
+  <set>_c64; --no_prior --flow_prior as before) to experiments/factory_univ/export_v2/. bend_check.py: 20 s of the old
+  export's prior decoded by old and new at buffer 512: max |diff| 0 on all eight; the checks above through each export's
+  own synths all pass. Stream check 512: prior 14.0-14.6% + decode 10.0-10.1% (mono) / 12.5-13.0% (stereo), worst call
+  5.5-8.4 ms; 1024 / 2048 as before; finite.
+- Bend cost, decode at 512 with roll .3, warp .5, Shape .8, harmonise 1: mono 9% off -> 18-19% with a 200 Hz-2 kHz range,
+  19-20% whole; stereo 12% -> 24% / 27%. Shape alone 13-18% in the range vs 15-22% whole.
+- Packed: ~/Downloads/plaud_univ_flow_v2/ (pack_v2.sh, READMEs with an update paragraph, CHANGES.txt), zipped as
+  ~/plaud_univ_flow_v2.zip. The plugin and the Max for Live device are not on this machine: not checked.

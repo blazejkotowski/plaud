@@ -47,6 +47,72 @@ def limit_mask(x: torch.Tensor, limit_components: float, limit_mode: int) -> tor
     return m
 
 
+def gather_interp(x: torch.Tensor, src: torch.Tensor, wrap: bool) -> torch.Tensor:
+  """x [B, N, T] read at the fractional component indices src [N], linear between neighbours: wrapping around the N
+  components (wrap) or clamped to them."""
+  N = x.shape[1]
+  if wrap:
+    s = src % float(N)
+    i0 = torch.floor(s)
+    frac = (s - i0).to(x.dtype).view(1, N, 1)
+    i0l = i0.long() % N
+    i1l = (i0l + 1) % N
+  else:
+    s = torch.clamp(src, 0.0, float(N - 1))
+    i0 = torch.floor(s)
+    frac = (s - i0).to(x.dtype).view(1, N, 1)
+    i0l = i0.long()
+    i1l = torch.clamp(i0l + 1, 0, N - 1)
+  a0 = x.index_select(1, i0l)
+  a1 = x.index_select(1, i1l)
+  return a0 + (a1 - a0) * frac
+
+
+def bend_in_range(x: torch.Tensor, a: int, b: int, roll: float, warp: float) -> torch.Tensor:
+  """The bend range's warp, then roll, on the components [a, b) of x [B, N, T] (K' = b - a; nothing moves outside, and
+  nothing at all with K' < 2). Warp: output a + i reads a + u' (K' - 1), u' = u ^ (1 / 2^warp), u = i / (K' - 1), so
+  both edges stay. Roll: output a + i reads a + ((i - roll K') mod K'), wrapping within the range: roll 1 is one turn."""
+  Kp = b - a
+  if Kp < 2 or (roll == 0.0 and warp == 0.0):
+    return x
+  N = x.shape[1]
+  full = a == 0 and b == N
+  y = x if full else x[:, a:b]
+  i = torch.arange(Kp, device=x.device, dtype=torch.float64)
+  if warp != 0.0:
+    gamma = 2.0 ** max(-2.0, min(warp, 2.0))
+    y = gather_interp(y, float(Kp - 1) * torch.pow(i / float(Kp - 1), 1.0 / gamma), False)
+  if roll != 0.0:
+    y = gather_interp(y, i - max(0.0, min(roll, 1.0)) * float(Kp), True)
+  if full:
+    return y
+  return torch.cat([x[:, :a], y, x[:, b:]], 1)
+
+
+def range_mask(n: int, a: int, b: int, ramp: int, device: torch.device) -> torch.Tensor:
+  """[n]: 1 on the components [a, b), 0 outside, ramped over `ramp` components inside each edge that is not the end
+  of all n (so the whole range is all ones)."""
+  k = torch.arange(n, device=device, dtype=torch.float32)
+  m = ((k >= float(a)) & (k < float(b))).to(torch.float32)
+  if a > 0:
+    m = torch.minimum(m, torch.clamp((k - float(a) + 1.0) / float(ramp), 0.0, 1.0))
+  if b < n:
+    m = torch.minimum(m, torch.clamp((float(b) - k) / float(ramp), 0.0, 1.0))
+  return m
+
+
+def range_mask_frames(n: int, a0: int, b0: int, a: int, b: int, ramp: int, T: int,
+                      device: torch.device) -> torch.Tensor:
+  """[n, T + 1]: the range mask from the previous call's range [a0, b0) (column 0, the frame before the call) to this
+  call's [a, b) (column T), linear across the call's frames, so a moving edge doesn't click."""
+  m = range_mask(n, a, b, ramp, device)
+  if a0 == a and b0 == b:
+    return m.view(n, 1).expand(n, T + 1)
+  m0 = range_mask(n, a0, b0, ramp, device)
+  r = torch.arange(T + 1, device=device, dtype=torch.float32) / float(max(T, 1))
+  return m0.view(n, 1) + (m - m0).view(n, 1) * r.view(1, T + 1)
+
+
 class Harmoniser(torch.nn.Module):
   """Harmonise for a fixed set of components (bins, oscillators) at frequencies freqs: snap them to the pitch classes
   in `notes` (bit k = pitch class k, C = 0), each detuned by cents[k], as BendableNoiseBandSynth does its bands:
@@ -147,6 +213,7 @@ class StftSynth(BaseSynth):
   because random phases overlap-add incoherently.
 
   Bends work on the bin vector at control rate, as in BendableNoiseBandSynth (roll, stretch, warp, harmonise, limiting);
+  warp, roll and harmonise act within the bend range (bend_range_lo / hi, see forward);
   `waveshaping_factor` is the shape knob ('Shape'): a level-compensated saturation of the output (see _saturate); it was
   a phase scramble (share of random phase, 0 coherent .. 1 noise) until 2026-10-26, nearly inaudible and up to 1.8x too loud.
 
@@ -222,6 +289,7 @@ class StftSynth(BaseSynth):
     self.register_buffer('_tail', torch.zeros(0, 0), persistent=False)
     self.register_buffer('_rise_prev', torch.zeros(0, 0, 0), persistent=False)   # hybrid: the last onset_hold frames' onsets
     self.register_buffer('_last_mag', torch.zeros(0, 0, 0), persistent=False)       # for aux_loss
+    self._rng_prev: List[int] = [-1, -1]                                          # streaming: the last call's bend range (bins)
     self._harmoniser = Harmoniser(k * float(fs) / float(N))
 
   @property
@@ -247,40 +315,46 @@ class StftSynth(BaseSynth):
 
   # ── bends (as BendableNoiseBandSynth, on the bin vector) ──
   def _gather_interp(self, x: torch.Tensor, src: torch.Tensor, wrap: bool) -> torch.Tensor:
-    N = x.shape[1]
-    if wrap:
-      s = src % float(N)
-      i0 = torch.floor(s)
-      frac = (s - i0).view(1, N, 1)
-      i0l = i0.long() % N
-      i1l = (i0l + 1) % N
-    else:
-      s = torch.clamp(src, 0.0, float(N - 1))
-      i0 = torch.floor(s)
-      frac = (s - i0).view(1, N, 1)
-      i0l = i0.long()
-      i1l = torch.clamp(i0l + 1, 0, N - 1)
-    a0 = x.index_select(1, i0l)
-    a1 = x.index_select(1, i1l)
-    return a0 + (a1 - a0) * frac
+    return gather_interp(x, src, wrap)
 
   def _limit_mask(self, x: torch.Tensor, limit_components: float, limit_mode: int) -> torch.Tensor:
     return limit_mask(x, limit_components, limit_mode)
 
   def _apply_spectral(self, x: torch.Tensor, spectral_roll: float, spectral_stretch: float,
-                      spectral_warp: float) -> torch.Tensor:
-    idx = self._band_idx
-    N = x.shape[1]
+                      spectral_warp: float, a: int, b: int) -> torch.Tensor:
+    """Stretch (all bins), then warp and roll within the bend range's bins [a, b) (see bend_in_range)."""
     if spectral_stretch != 0.0:
       scale = 2.0 ** max(-2.0, min(spectral_stretch, 2.0))
-      x = self._gather_interp(x, idx / scale, False)
-    if spectral_warp != 0.0:
-      gamma = 2.0 ** max(-2.0, min(spectral_warp, 2.0))
-      x = self._gather_interp(x, float(N) * torch.pow(idx / float(N), 1.0 / gamma), False)
-    if spectral_roll != 0.0:
-      roll = max(0.0, min(spectral_roll, 1.0))
-      x = self._gather_interp(x, idx - roll * float(N), True)
-    return x
+      x = self._gather_interp(x, self._band_idx / scale, False)
+    return bend_in_range(x, a, b, spectral_roll, spectral_warp)
+
+  @torch.jit.export
+  def bend_range(self, lo: float, hi: float) -> Tuple[int, int]:
+    return self._range(lo, hi)
+
+  @torch.jit.export
+  def bend_mags(self, x: torch.Tensor, spectral_roll: float, spectral_stretch: float, spectral_warp: float,
+                lo: float, hi: float) -> torch.Tensor:
+    """Stretch, warp and roll on bin magnitudes x [B, K, T] with the bend range [lo, hi] Hz (for checks)."""
+    ra, rb = self._range(lo, hi)
+    return self._apply_spectral(x, spectral_roll, spectral_stretch, spectral_warp, ra, rb)
+
+  def _range(self, lo: float, hi: float) -> Tuple[int, int]:
+    """The bend range [lo, hi] Hz as bins [a, b): ceil(lo / bin_hz) to floor(hi / bin_hz) inclusive (fs / 2 and above:
+    to the top)."""
+    if hi < lo:
+      lo, hi = hi, lo
+    bin_hz = float(self._fs) / float(self._n_fft)
+    K = self._K
+    a = 0
+    b = K
+    if lo > 0.0:
+      a = min(int(math.ceil(lo / bin_hz)), K)
+    if hi < float(self._fs) / 2.0:
+      b = min(max(int(math.floor(hi / bin_hz)) + 1, 0), K)
+    if b < a:
+      b = a
+    return a, b
 
   # ── phase ──
   def _phase(self, mag: torch.Tensor, s_prev: torch.Tensor, phi_prev: torch.Tensor,
@@ -368,18 +442,33 @@ class StftSynth(BaseSynth):
               limit_mode: int = 0, spectral_roll: float = 0.0, spectral_stretch: float = 0.0,
               spectral_warp: float = 0.0, harmonise_amount: float = 0.0, harmonise_notes: int = 0,
               harmonise_focus: float = 0.0, partial_merge: bool = True,
-              harmonise_cents: Optional[List[float]] = None) -> torch.Tensor:
+              harmonise_cents: Optional[List[float]] = None, bend_range_lo: float = 0.0,
+              bend_range_hi: float = 24000.0) -> torch.Tensor:
     """
     Args:
       - parameters: torch.Tensor[batch_size, n_fft // 2 + 1, n_frames], bin magnitudes
+      - bend_range_lo, bend_range_hi: the bend range in Hz (fs / 2 and above: to the top): warp and roll move the bins in
+        it among themselves, harmonise acts on them only (ramped over 2 bins inside each edge, the edges moving across
+        the call's frames when streaming); stretch, limiting and Shape (a saturation of the output) ignore it
     Returns:
       - signal: torch.Tensor[batch_size, 1, n_frames * hop]
     """
     mag = parameters
     if not self._streaming:
       self._last_mag = mag
-    mag = self._apply_spectral(mag, spectral_roll, spectral_stretch, spectral_warp)
-    mag = self._harmoniser(mag, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
+    ra, rb = self._range(bend_range_lo, bend_range_hi)
+    ra0, rb0 = ra, rb
+    if self._streaming:
+      if self._rng_prev[0] >= 0:
+        ra0, rb0 = self._rng_prev[0], self._rng_prev[1]
+      self._rng_prev = [ra, rb]
+    mag = self._apply_spectral(mag, spectral_roll, spectral_stretch, spectral_warp, ra, rb)
+    if harmonise_amount > 0.0 and (harmonise_notes & 4095) != 0 and not (ra == 0 and rb == self._K and ra0 == ra and rb0 == rb):
+      m = range_mask_frames(self._K, ra0, rb0, ra, rb, 2, mag.shape[2], mag.device)[:, 1:].unsqueeze(0).to(mag.dtype)
+      h = self._harmoniser(mag, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
+      mag = h * m + mag * (1.0 - m)
+    else:
+      mag = self._harmoniser(mag, harmonise_amount, harmonise_notes, harmonise_focus, harmonise_cents)
     if limit_components > 0.0:
       mag = mag * self._limit_mask(mag, limit_components, limit_mode)
     B, K, T = mag.shape

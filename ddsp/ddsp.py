@@ -1000,9 +1000,12 @@ class DDSP(L.LightningModule):
                   limit_mode: int=0, spectral_roll: float=0.0, spectral_stretch: float=0.0,
                   spectral_warp: float=0.0, harmonise_amount: float=0.0, harmonise_notes: int=0,
                   harmonise_focus: float=0.0, partial_merge: bool=True,
-                  harmonise_cents: Optional[List[float]]=None, tonal_balance: float=0.0) -> torch.Tensor:
+                  harmonise_cents: Optional[List[float]]=None, tonal_balance: float=0.0,
+                  bend_range_lo: float=0.0, bend_range_hi: float=24000.0) -> torch.Tensor:
     """
     Synthesizes a signal from the predicted amplitudes and the baked noise bands.
+    bend_range_lo / bend_range_hi: the bend range in Hz (default 0 to fs / 2 at 48 kHz; fs / 2 and above: to the top), on
+    SineBankSynth and StftSynth: warp, roll, harmonise (and Shape on the oscillators) act within it only.
     tonal_balance: -1 only the noisy synths, 0 as trained, +1 only the tonal ones (SineBankSynth, SineSynth), with the
     loudness kept: both parts are scaled by sqrt((Et + En) / (gt^2 Et + gn^2 En)) from their energies smoothed over
     ~0.3 s (so a kept part isn't pumped up under every hit of the other), at most +20 dB. Off on single-group models.
@@ -1031,8 +1034,15 @@ class DDSP(L.LightningModule):
       # Explicit per-synth routing without introspection
       name = synth.jit_name
 
-      if name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth", "StftSynth",
-                  "SineBankSynth"):
+      if name in ("StftSynth", "SineBankSynth"):
+        audio.append(synth(synth_params, limit_components=limit_components, waveshaping_factor=waveshaping_factor,
+                           limit_mode=limit_mode, spectral_roll=spectral_roll,
+                           spectral_stretch=spectral_stretch, spectral_warp=spectral_warp,
+                           harmonise_amount=harmonise_amount, harmonise_notes=harmonise_notes,
+                           harmonise_focus=harmonise_focus, partial_merge=partial_merge,
+                           harmonise_cents=harmonise_cents, bend_range_lo=bend_range_lo,
+                           bend_range_hi=bend_range_hi))
+      elif name in ("NoiseBandSynth", "SubbandSineSynth", "BendableNoiseBandSynth", "ComplexSineSynth"):
         audio.append(synth(synth_params, limit_components=limit_components, waveshaping_factor=waveshaping_factor,
                            limit_mode=limit_mode, spectral_roll=spectral_roll,
                            spectral_stretch=spectral_stretch, spectral_warp=spectral_warp,
