@@ -52,9 +52,9 @@ auto terrain = extra["terrain.json"].empty() ? juce::var() : juce::JSON::parse(j
 thread: `at::set_num_threads(1)` (each thread that calls libtorch sets its own count), call
 `synth.run_method("decode", x)` and `prior.forward({x})` `meta.host.warmup_calls` (3) times, then
 `synth.run_method("reset")` and `prior.run_method("reset")`. Measured here (Linux, i7-14700, libtorch 2.11.0, 1
-thread; measure on the M1): load 174-183 ms (flow models), 243-252 ms (factory1-3); the first two calls are slow while TorchScript optimises: decode at 2 frames
-(512 samples) 178 then 104 ms, then 0.93 ms per call (8.7% of real time); prior at 32 frames 290 then 206 ms, then
-23 ms per call (13.6%; 9.1% at 4 threads of real time).
+thread; measure on the M1): load 174-183 ms (flow models), 243-252 ms (factory1-3). The first two calls are slow
+while TorchScript optimises: decode at 2 frames (512 samples) 178 then 104 ms, then 0.93 ms per call (8.7% of real
+time); prior at 32 frames 290 then 206 ms, then 23 ms per call (13.6% of real time; 9.1% at 4 threads).
 
 ## Submodules and methods
 
@@ -93,11 +93,13 @@ decode, the flow prior at each chunk start, the discrete prior on every token. F
 
 Tested with libtorch 2.11.0 on Linux (`docs/plaud_load_test_ws145617linux.txt`):
 
-- `synth` on the audio thread and `prior` on the prior thread, **one loaded module: safe**. In 20 of 20 runs on two flow models, at 1 and 4 intra-op threads, with the two threads overlapping 82-85% of the time, the results were bit-identical to the same calls run one after the other. The parts share
-  no state: decode changes only synth buffers and forward only prior buffers, and the exporter checks this for every
-  file.
-- **Two threads on one part: not safe.** Two streams through one `synth` at once crashed the process (heap
-  corruption). One stream per part, one thread per part. For a second voice, load the file again.
+- `synth` on the audio thread and `prior` on the prior thread, **one loaded module: safe**. In 20 of 20 runs on two
+  flow models, at 1 and 4 intra-op threads, with the two threads overlapping 82-85% of the time, the results were
+  bit-identical to the same calls run one after the other. The parts share no state: decode changes only synth
+  buffers and forward only prior buffers, and the exporter checks this for every file.
+- **Two threads on one part: not safe.** Two streams through one `synth` at once aborted the process (heap
+  corruption in one run, an internal assert in another). One stream per part, one thread per part. For a second voice,
+  load the file again.
 - With both parts drawing random numbers at once, the output sounds the same but is not bit-reproducible.
 
 So: load the file once per plugin instance; the prior worker owns `prior` (and calls its setters and `reset`), and the
