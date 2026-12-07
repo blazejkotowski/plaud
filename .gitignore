@@ -10,3 +10,23 @@ scripts/
 outputs/
 lightning_logs/
 configs/user
+
+# experiment outputs and data (kept on the workstation, not in git)
+experiments/**/*.wav
+experiments/**/*.npy
+experiments/**/*.npz
+experiments/**/*.png
+experiments/**/*.jpg
+experiments/**/*.log
+experiments/**/*.pt
+experiments/**/*.plaud
+experiments/**/*.json
+experiments/**/*.jsonl
+experiments/**/*.txt
+experiments/**/*.bench
+experiments/**/*.yaml
+train_multiple_logs/
+terrain_previews/
+experiments/**/*.mp4
+experiments/**/*.csv
+.vscode/
