@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Re-export of the eight factory flow models with the bend range (same checkpoints, flow priors and options as
 # export.sh / the 2026-10-26 exports; no retraining), then the streaming check at buffers 512-2048:
-#   reexport_v2.sh [SET ...]   -> experiments/factory_univ/export_v2/<SET>/<SET>_flow.{ts,json,_terrain.png}
+#   reexport_v2.sh [SET ...]   -> experiments/factory_univ/export_v2/<SET>/<SET>_flow.plaud (until 2026-12-07: _flow.{ts,json,_terrain.png})
 cd /home/btadeusz/code/plaud
 PY=/home/btadeusz/miniconda3/envs/ddsp/bin/python
 export PYTHONPATH=/home/btadeusz/code/plaud
@@ -25,7 +25,7 @@ for s in $sets; do
   d=$(mktemp -d); ln -s $PWD/${CKPT[$s]} $d/last.ckpt
   echo "== $s: ${CFG[$s]} ${CKPT[$s]} $flow"
   $PY -m cli.export --config ${CFG[$s]} --model_directory $d --type last --no_prior --flow_prior $flow \
-      --output_path $O/${s}_flow.ts > ~/reexport_v2_$s.log 2>&1 || { echo "export FAILED (~/reexport_v2_$s.log)"; continue; }
-  grep -E "wrote terrain PNG|flow terrain render skipped" ~/reexport_v2_$s.log
-  $PY experiments/prior_flow/stream_export.py $O/${s}_flow.ts $O/${s}_flow_stream.wav 2>&1 | grep -vi warn
+      --output_path $O/${s}_flow.plaud > ~/reexport_v2_$s.log 2>&1 || { echo "export FAILED (~/reexport_v2_$s.log)"; continue; }
+  grep -E "wrote terrain PNG|flow terrain render skipped|Model exported to" ~/reexport_v2_$s.log
+  $PY experiments/prior_flow/stream_export.py $O/${s}_flow.plaud $O/${s}_flow_stream.wav 2>&1 | grep -vi warn
 done

@@ -1,0 +1,287 @@
+bend_range,controls,date,encode,json,json_keys,mb,path,postnet,prior,synths,terrain,terrain_png,tonal_balance
+False,False,2025-09-25,True,False,,273.7,/home/btadeusz/code/plaud/experiments/ablation_tests/models/adl-nosmooth-noadversarial.ts,False,none,filterbank,False,False,False
+False,False,2025-09-26,True,False,,273.7,/home/btadeusz/code/plaud/experiments/ablation_tests/models/adl-smooth129-noadversarial.ts,False,none,filterbank,False,False,False
+False,False,2025-09-26,True,False,,273.7,/home/btadeusz/code/plaud/experiments/ablation_tests/models/adl-smooth257-noadversarial.ts,False,none,filterbank,False,False,False
+False,False,2025-09-26,True,False,,273.7,/home/btadeusz/code/plaud/experiments/ablation_tests/models/adl-smooth65-noadversarial.ts,False,none,filterbank,False,False,False
+False,False,2025-09-26,True,False,,273.7,/home/btadeusz/code/plaud/experiments/ablation_tests/models/emf-nosmooth-noadversarial.ts,False,none,filterbank,False,False,False
+False,True,2026-10-27,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export/contact_structure/contact_structure_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-27,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export/drone_ambient/drone_ambient_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-27,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export/jukebox_jazz/jukebox_jazz_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-26,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export/machine_halls/machine_halls_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-26,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export/underground/underground_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/contact_structure/contact_structure_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/drone_ambient/drone_ambient_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/drone_sampled/drone_sampled_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/harbour/harbour_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/jukebox_jazz/jukebox_jazz_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/machine_halls/machine_halls_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/percussion/percussion_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+True,True,2026-12-07,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/code/plaud/experiments/factory_univ/export_v2/underground/underground_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,False,2025-08-23,True,False,,270.2,/home/btadeusz/code/plaud/experiments/feature_control/models/ankersmit-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/ankersmit-2feature-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-25,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/ankersmit-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,340.2,/home/btadeusz/code/plaud/experiments/feature_control/models/ankersmit-feature-control-22050fs-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,314.8,/home/btadeusz/code/plaud/experiments/feature_control/models/ankersmit-feature-control-22050fs.ts,False,none,filterbank,False,False,False
+False,False,2025-08-24,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/bertoni-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-09-14,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/bertoni-midres-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-14,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/bertoni-midres.ts,False,none,filterbank,False,False,False
+False,False,2025-08-25,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/death-kneel-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-09-04,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/emf-3gen-v1.ts,False,none,filterbank,False,False,False
+False,False,2025-09-17,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/ex-continent-hires.ts,False,none,filterbank,False,False,False
+False,False,2025-11-23,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/ex-continent-mute0.5.ts,False,none,filterbank,False,False,False
+False,False,2025-09-16,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-ambient-pads-hires.ts,False,none,filterbank,False,False,False
+False,False,2025-09-16,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-ambient-pads-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-16,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-ambient-pads.ts,False,none,filterbank,False,False,False
+False,False,2025-09-15,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-gabber-loops-lores-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-15,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-gabber-loops-lores.ts,False,none,filterbank,False,False,False
+False,False,2025-09-15,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-gabber-loops.ts,False,none,filterbank,False,False,False
+False,False,2025-09-15,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-metal-shop.ts,False,none,filterbank,False,False,False
+False,False,2025-09-15,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/fs-wonky.ts,False,none,filterbank,False,False,False
+False,False,2025-08-25,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/harmsworth-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-09-04,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/harsmworth-hp300-3gen-v4.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,340.2,/home/btadeusz/code/plaud/experiments/feature_control/models/hecker-feature-control-22050fs-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-19,True,False,,314.8,/home/btadeusz/code/plaud/experiments/feature_control/models/hecker-feature-control-22050fs.ts,False,none,filterbank,False,False,False
+False,False,2025-08-18,True,False,,308.5,/home/btadeusz/code/plaud/experiments/feature_control/models/hecker-feature-control.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-08-21,True,False,,271.0,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-2feature-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-25,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-08-21,True,False,,269.8,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs-low-capacity-8-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-21,True,False,,269.8,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs-low-capacity-8.ts,False,none,filterbank,False,False,False
+False,False,2025-08-21,True,False,,268.7,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs-low-capacity.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,340.2,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-19,True,False,,314.8,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs-resampling.ts,False,none,filterbank,False,False,False
+False,False,2025-08-19,True,False,,314.8,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-22050fs.ts,False,none,filterbank,False,False,False
+False,False,2025-08-19,True,False,,308.5,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control-resampling.ts,False,none,filterbank,False,False,False
+False,False,2025-08-19,True,False,,308.5,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-feature-control.ts,False,none,filterbank,False,False,False
+False,False,2025-09-13,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-lowres-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-13,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-lowres.ts,False,none,filterbank,False,False,False
+False,False,2025-09-07,True,False,,276.1,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-v3-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-07,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/klein-v3.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-2feature-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-09-14,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-midres-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-14,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-midres.ts,False,none,filterbank,False,False,False
+False,False,2025-09-08,True,False,,276.1,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-v3-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-08,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/lorenzo-v3.ts,False,none,filterbank,False,False,False
+False,False,2025-08-24,True,False,,270.2,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-2feature-bendable-hires.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-2feature-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-08-21,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-2feature-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,340.2,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-feature-control-22050fs-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,340.2,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-feature-control-22050fs-ultra-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-08-20,True,False,,314.8,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-feature-control-22050fs.ts,False,none,filterbank,False,False,False
+False,False,2025-09-14,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-midres-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-14,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/martsman-midres.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-08-24,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-09-08,True,False,,275.0,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-for-prior-prior-small.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-07,True,False,,295.1,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-for-prior-prior-v2.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-07,True,False,,278.6,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-for-prior-prior-v3.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-08,True,False,,283.4,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-for-prior-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-07,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-for-prior.ts,False,none,filterbank,False,False,False
+False,False,2025-09-08,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-08,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/morelli.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/niblock-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,False,2025-09-14,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/niblock-midres-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-14,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/niblock-midres.ts,False,none,filterbank,False,False,False
+False,False,2025-11-25,True,False,,297.0,/home/btadeusz/code/plaud/experiments/feature_control/models/noise-todos-mute0.2-auto-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-11-24,True,False,,287.3,/home/btadeusz/code/plaud/experiments/feature_control/models/noise-todos-mute0.2-auto.ts,False,none,filterbank,False,False,False
+False,False,2025-11-24,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/noise-todos-mute0.2.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/powell-2feature-reactive.ts,False,none,filterbank,False,False,False
+False,False,2025-09-08,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/seascape-prior-big.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-08,True,False,,283.4,/home/btadeusz/code/plaud/experiments/feature_control/models/seascape-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-08,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/seascape.ts,False,none,filterbank,False,False,False
+False,False,2025-08-25,True,False,,270.1,/home/btadeusz/code/plaud/experiments/feature_control/models/slikback-2gen.ts,False,none,filterbank,False,False,False
+False,False,2025-08-29,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/topiary-3gen-adv-v6.ts,False,none,filterbank,False,False,False
+False,False,2025-09-16,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/useza.ts,False,none,filterbank,False,False,False
+False,False,2025-09-17,True,False,,283.5,/home/btadeusz/code/plaud/experiments/feature_control/models/wuladrum-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2025-09-16,True,False,,273.7,/home/btadeusz/code/plaud/experiments/feature_control/models/wuladrum.ts,False,none,filterbank,False,False,False
+False,False,2025-08-23,True,False,,270.2,/home/btadeusz/code/plaud/experiments/feature_control/models/ybalferran-2feature-reactive-bendable.ts,False,none,filterbank,False,False,False
+False,True,2026-10-26,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/prior_flow/results/drone_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-26,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/prior_flow/results/harbour_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-26,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,30.5,/home/btadeusz/code/plaud/experiments/prior_flow/results/percussion_flow.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_univ/drone_sampled_stft_univ.ts,False,none,sine_bank+stft_noise,False,False,False
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_univ_long/drone_sampled_stft_univ_long_e449.ts,False,none,sine_bank+stft_noise,False,False,False
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/drone_sampled_stft_univ_long/drone_sampled_stft_univ_long_e449_bends.ts,False,none,sine_bank+stft_noise,False,False,True
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/harbour_stft_univ_long/harbour_stft_univ_long_e349.ts,False,none,sine_bank+stft_noise,False,False,False
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_univ/percussion_stft_univ.ts,False,none,sine_bank+stft_noise,False,False,False
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_univ_long/percussion_stft_univ_long_e394.ts,False,none,sine_bank+stft_noise,False,False,False
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_univ_long/percussion_stft_univ_long_e394_bends.ts,False,none,sine_bank+stft_noise,False,False,True
+False,True,2026-10-26,True,True,controls,16.4,/home/btadeusz/code/plaud/experiments/stft/results/percussion_stft_univ_scratch_long/percussion_stft_univ_scratch_long.ts,False,none,sine_bank+stft_noise,False,False,True
+False,False,2024-12-17,True,False,,288.6,/home/btadeusz/code/plaud/models/airy-drone-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-17,True,False,,283.9,/home/btadeusz/code/plaud/models/airy-drone.ts,False,none,filterbank,False,False,False
+False,False,2024-12-16,True,False,,420.9,/home/btadeusz/code/plaud/models/chains-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,418.6,/home/btadeusz/code/plaud/models/chains.ts,False,none,filterbank,False,False,False
+False,False,2024-12-17,True,False,,283.9,/home/btadeusz/code/plaud/models/crickets.ts,False,none,filterbank,False,False,False
+False,False,2025-05-28,True,False,,42.3,/home/btadeusz/code/plaud/models/drums-1lat.ts,False,none,filterbank,False,False,False
+False,False,2024-12-14,True,False,,425.5,/home/btadeusz/code/plaud/models/drums-prior-big.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,423.2,/home/btadeusz/code/plaud/models/drums-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,418.6,/home/btadeusz/code/plaud/models/drums.ts,False,none,filterbank,False,False,False
+False,False,2025-05-14,True,False,,1593.6,/home/btadeusz/code/plaud/models/durof-change-m2l-only.ts,False,none,filterbank,False,False,False
+False,False,2025-05-13,True,False,,1093.5,/home/btadeusz/code/plaud/models/durof-change-mel.ts,False,none,filterbank,False,False,False
+False,False,2025-05-13,True,False,,1090.8,/home/btadeusz/code/plaud/models/durof-change.ts,False,none,filterbank,False,False,False
+False,False,2024-12-15,True,False,,420.9,/home/btadeusz/code/plaud/models/emf-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-15,True,False,,418.6,/home/btadeusz/code/plaud/models/emf.ts,False,none,filterbank,False,False,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory1/jukebox_jazz.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory1/jukebox_jazz_silence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/drone_ambient.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/drone_ambient_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/drone_sampled.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/drone_sampled_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/percussion.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory2/percussion_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/contact_structure.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/contact_structure_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/harbour.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/harbour_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/machine_halls.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/machine_halls_nosilence.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/underground.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-21,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/factory3/underground_nosilence.ts,False,discrete,filterbank,True,True,False
+False,False,2024-12-16,True,False,,423.3,/home/btadeusz/code/plaud/models/footsteps-prior-big.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,423.2,/home/btadeusz/code/plaud/models/footsteps-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,418.6,/home/btadeusz/code/plaud/models/footsteps.ts,False,none,filterbank,False,False,False
+False,False,2026-06-16,True,False,,195.4,/home/btadeusz/code/plaud/models/harmsworth_comp200.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-13,True,False,,174.0,/home/btadeusz/code/plaud/models/harmsworth_rt_cb256.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-13,True,False,,173.0,/home/btadeusz/code/plaud/models/harmsworth_rt_cb64.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-12,True,False,,173.1,/home/btadeusz/code/plaud/models/harmsworth_stereo.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-13,True,False,,173.0,/home/btadeusz/code/plaud/models/harmsworth_stereo_len128.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-13,True,False,,173.0,/home/btadeusz/code/plaud/models/harmsworth_stereo_len96.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-16,True,False,,199.8,/home/btadeusz/code/plaud/models/harmsworth_switch.ts,False,discrete,filterbank,False,False,False
+False,False,2025-05-31,True,False,,42.4,/home/btadeusz/code/plaud/models/iclc/iclc-guitar-loops.ts,False,none,filterbank,False,False,False
+False,False,2026-06-24,True,False,,196.6,/home/btadeusz/code/plaud/models/khshk.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-24,True,False,,66.6,/home/btadeusz/code/plaud/models/khshk_modal_full.ts,False,discrete,legacy_synths,False,False,False
+False,False,2026-06-24,True,False,,64.0,/home/btadeusz/code/plaud/models/khshk_spectral_full.ts,False,discrete,legacy_synths,False,False,False
+False,False,2024-12-17,True,False,,15.2,/home/btadeusz/code/plaud/models/liget.ts,False,none,legacy_synths,False,False,False
+False,False,2024-12-16,True,False,,286.2,/home/btadeusz/code/plaud/models/melancholy-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,283.9,/home/btadeusz/code/plaud/models/melancholy.ts,False,none,filterbank,False,False,False
+False,False,2026-06-22,True,False,,285.5,/home/btadeusz/code/plaud/models/mixed4.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-16,True,False,,195.4,/home/btadeusz/code/plaud/models/mixed_norm.ts,False,discrete,filterbank,False,False,False
+False,False,2026-07-02,True,False,,196.7,/home/btadeusz/code/plaud/models/mixed_rt16.ts,False,discrete,filterbank,False,True,False
+False,False,2026-07-05,True,False,,201.1,/home/btadeusz/code/plaud/models/mixed_rt16_postnet.ts,True,discrete,filterbank,False,True,False
+False,False,2026-06-21,True,False,,196.6,/home/btadeusz/code/plaud/models/mixed_rt16_style.ts,False,discrete,filterbank,False,False,False
+False,False,2024-12-15,True,False,,1092.5,/home/btadeusz/code/plaud/models/mogy-bass-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-15,True,False,,1090.2,/home/btadeusz/code/plaud/models/mogy-bass.ts,False,none,filterbank,False,False,False
+False,False,2026-06-16,True,False,,195.4,/home/btadeusz/code/plaud/models/morelli_comp200.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-16,True,False,,199.7,/home/btadeusz/code/plaud/models/morelli_switch.ts,False,discrete,filterbank,False,False,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/night0908/beats_monumental.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/night0908/putxet.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/night0908/rec_ogaki.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/night0908/rec_yoro_train.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/night0908/ybalferran_relief.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/night0908/yoy_hypno.ts,False,discrete,filterbank,True,True,False
+False,True,2026-10-20,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,199.9,/home/btadeusz/code/plaud/models/night0908/yoy_metale.ts,False,discrete,filterbank,True,True,False
+False,False,2025-06-05,True,False,,43.0,/home/btadeusz/code/plaud/models/noise-models/ankersmit.ts,False,none,filterbank,False,False,False
+False,False,2025-06-09,True,False,,102.7,/home/btadeusz/code/plaud/models/noise-models/hecker-nokl.ts,False,none,filterbank,False,False,False
+False,False,2025-07-15,True,False,,15.7,/home/btadeusz/code/plaud/models/noise-models/hecker-spectral.ts,False,none,?,False,False,False
+False,False,2025-06-07,True,False,,42.1,/home/btadeusz/code/plaud/models/noise-models/klein.ts,False,none,filterbank,False,False,False
+False,False,2026-07-08,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_1.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_2.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_3.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_4.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_5.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_6.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,201.4,/home/btadeusz/code/plaud/models/rafael/rafael_7.ts,False,discrete,filterbank,True,True,False
+False,False,2026-07-09,True,True,axes default_rgb elevation feature_names features generation orientation resolution styles,79.2,/home/btadeusz/code/plaud/models/rafael_wave2.ts,False,discrete,?,True,True,False
+False,False,2024-12-16,True,False,,43.5,/home/btadeusz/code/plaud/models/screeching-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-16,True,False,,41.2,/home/btadeusz/code/plaud/models/screeching.ts,False,none,filterbank,False,False,False
+False,False,2024-12-15,True,False,,420.9,/home/btadeusz/code/plaud/models/seven-manifolds/drums-prior-quantized-tiny.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-14,True,False,,425.5,/home/btadeusz/code/plaud/models/seven-manifolds/drums-prior-quantized.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-12,True,False,,418.6,/home/btadeusz/code/plaud/models/seven-manifolds/drums.ts,False,none,filterbank,False,False,False
+False,False,2024-12-12,True,False,,1090.2,/home/btadeusz/code/plaud/models/seven-manifolds/emf.ts,False,none,filterbank,False,False,False
+False,False,2024-12-06,True,False,,418.6,/home/btadeusz/code/plaud/models/seven-manifolds/liget.ts,False,none,filterbank,False,False,False
+False,False,2024-11-26,True,False,,22.9,/home/btadeusz/code/plaud/models/seven-manifolds/model_name.ts,False,none,filterbank,False,False,False
+False,False,2024-12-06,True,False,,1090.2,/home/btadeusz/code/plaud/models/seven-manifolds/suzuki.ts,False,none,filterbank,False,False,False
+False,False,2024-08-02,True,False,,413.6,/home/btadeusz/code/plaud/models/sines/sines-ybalferran.ts,False,none,filterbank,False,False,False
+False,False,2024-12-18,True,False,,288.5,/home/btadeusz/code/plaud/models/squeak-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-18,True,False,,283.9,/home/btadeusz/code/plaud/models/squeak.ts,False,none,filterbank,False,False,False
+False,False,2024-12-18,True,False,,288.5,/home/btadeusz/code/plaud/models/stones-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-17,True,False,,418.6,/home/btadeusz/code/plaud/models/stones.ts,False,none,filterbank,False,False,False
+False,False,2024-12-11,True,False,,1097.2,/home/btadeusz/code/plaud/models/suzuki.ts,False,none,filterbank,False,False,False
+False,False,2025-06-03,True,False,,42.4,/home/btadeusz/code/plaud/models/tarta-relena-new/tarta-voces-solo.ts,False,none,filterbank,False,False,False
+False,False,2025-05-29,True,False,,316.4,/home/btadeusz/code/plaud/models/tarta-relena.ts,False,none,filterbank,False,False,False
+False,False,2025-05-17,True,False,,46.7,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-synths-sines-128lat.ts,False,none,legacy_synths,False,False,False
+False,False,2025-05-14,True,False,,1593.6,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-synths.ts,False,none,filterbank,False,False,False
+False,False,2025-05-16,True,False,,87.7,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-voces-fx-combined.ts,False,none,filterbank,False,False,False
+False,False,2025-05-16,True,False,,87.7,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-voces-fx-prior.ts,False,none,filterbank,False,False,False
+False,False,2025-05-16,True,False,,20.0,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-voces-solo-sin.ts,False,none,legacy_synths,False,False,False
+False,False,2025-05-19,True,False,,55.7,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta-water-big.ts,False,none,filterbank,False,False,False
+False,False,2025-05-15,True,False,,1593.6,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta_voces_fx.ts,False,none,filterbank,False,False,False
+False,False,2025-05-15,True,False,,20.0,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta_voces_fx_test.ts,False,none,legacy_synths,False,False,False
+False,False,2025-05-15,True,False,,1593.6,/home/btadeusz/code/plaud/models/tarta-relena/old/tarta_voces_solo.ts,False,none,filterbank,False,False,False
+False,False,2025-05-22,True,False,,43.2,/home/btadeusz/code/plaud/models/tarta-relena/tarta-drums-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,42.4,/home/btadeusz/code/plaud/models/tarta-relena/tarta-lows-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,36.6,/home/btadeusz/code/plaud/models/tarta-relena/tarta-lows.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,42.4,/home/btadeusz/code/plaud/models/tarta-relena/tarta-melodic-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,36.6,/home/btadeusz/code/plaud/models/tarta-relena/tarta-melodic.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,92.8,/home/btadeusz/code/plaud/models/tarta-relena/tarta-noisy-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,421.9,/home/btadeusz/code/plaud/models/tarta-relena/tarta-noisy.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,42.4,/home/btadeusz/code/plaud/models/tarta-relena/tarta-voces-fx-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,53.5,/home/btadeusz/code/plaud/models/tarta-relena/tarta-voces-fx.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,42.4,/home/btadeusz/code/plaud/models/tarta-relena/tarta-voces-solo-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,53.5,/home/btadeusz/code/plaud/models/tarta-relena/tarta-voces-solo.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,59.9,/home/btadeusz/code/plaud/models/tarta-relena/tarta-water-avg.ts,False,none,filterbank,False,False,False
+False,False,2025-05-27,True,False,,55.7,/home/btadeusz/code/plaud/models/tarta-relena/tarta-water.ts,False,none,filterbank,False,False,False
+False,False,2026-06-12,True,False,,240.2,/home/btadeusz/code/plaud/models/topiary_stereo.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-09,True,False,,2153.3,/home/btadeusz/code/plaud/models/train_tracks_48kHz.ts,False,none,filterbank,False,False,False
+False,False,2026-06-10,True,False,,2110.5,/home/btadeusz/code/plaud/models/trains_48kHz_stereo.ts,False,none,filterbank,False,False,False
+False,False,2026-06-11,True,False,,151.3,/home/btadeusz/code/plaud/models/trains_48kHz_stereo_adv_prior_discrete.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-11,True,False,,154.1,/home/btadeusz/code/plaud/models/trains_48kHz_stereo_prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-06-10,True,False,,1193.0,/home/btadeusz/code/plaud/models/trains_48kHz_stereo_quantized.ts,False,none,filterbank,False,False,False
+False,False,2026-06-10,True,False,,144.4,/home/btadeusz/code/plaud/models/trains_48kHz_stereo_rameff.ts,False,none,filterbank,False,False,False
+False,False,2026-06-12,True,False,,149.0,/home/btadeusz/code/plaud/models/trains_discrete_prior.ts,False,discrete,filterbank,False,False,False
+False,False,2024-12-18,True,False,,288.6,/home/btadeusz/code/plaud/models/typwriter-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-18,True,False,,283.9,/home/btadeusz/code/plaud/models/typwriter.ts,False,none,filterbank,False,False,False
+False,False,2026-06-23,True,False,,283.9,/home/btadeusz/code/plaud/models/vctk_spk12.ts,False,discrete,filterbank,False,False,False
+False,False,2026-06-24,True,False,,283.9,/home/btadeusz/code/plaud/models/vctk_spk12_adv.ts,False,discrete,filterbank,False,False,False
+False,False,2026-02-25,True,False,,17.0,/home/btadeusz/code/plaud/models/violin-complex-sine.ts,False,none,?,False,False,False
+False,False,2024-12-17,True,False,,423.9,/home/btadeusz/code/plaud/models/waves-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-17,True,False,,419.2,/home/btadeusz/code/plaud/models/waves.ts,False,none,filterbank,False,False,False
+False,False,2024-12-15,True,False,,1092.5,/home/btadeusz/code/plaud/models/wonderland-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2024-12-15,True,False,,1090.2,/home/btadeusz/code/plaud/models/wonderland.ts,False,none,filterbank,False,False,False
+False,False,2024-12-17,True,False,,288.6,/home/btadeusz/code/plaud/models/ybalferran-prior.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-07-02,True,False,,196.7,/home/btadeusz/code/plaud/models/ybalferran.ts,False,discrete,filterbank,False,True,False
+False,False,2026-07-04,True,False,,206.7,/home/btadeusz/code/plaud/models/ybalferran_v7.ts,True,discrete,filterbank,False,True,False
+False,False,2026-07-04,True,False,,207.1,/home/btadeusz/code/plaud/models/ybalferran_v7_stream.ts,True,discrete,filterbank,False,False,False
+False,False,2026-07-04,True,False,,199.1,/home/btadeusz/code/plaud/models/ybalferran_v8.ts,True,discrete,filterbank,False,True,False
+False,False,2025-07-03,True,False,,278.5,/home/btadeusz/code/plaud/notebooks/birds_test.ts,False,none,filterbank,False,False,False
+False,False,2025-12-20,True,False,,290.4,/home/btadeusz/code/plaud/test-model.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-06-11,True,False,,149.0,/home/btadeusz/code/plaud/trains_discrete_prior.ts,False,discrete,filterbank,False,False,False
+False,False,2026-12-06,True,False,,34.7,/home/btadeusz/code/esmuc-demos/models/plaud.ts,False,flow,sine_bank+sinusoidal+stft_noise,False,False,True
+False,False,2026-12-06,True,False,,201.4,/home/btadeusz/code/esmuc-demos/models/plaud_rec_ogaki.ts,False,discrete,filterbank,False,False,False
+False,False,2024-12-14,True,False,,425.5,/home/btadeusz/Documents/nn_models/drums-prior-big.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-06,True,False,,3039.6,/home/btadeusz/code/plaud_autoresearch/outputs/ddsp_with_prior_discrete_stride0p05_mem_11025.ts,False,discrete,filterbank,False,False,False
+False,False,2026-04-06,True,False,,1585.1,/home/btadeusz/code/plaud_autoresearch/outputs/ddsp_with_prior_discrete_stride0p05_mem_11025_decodeonly.ts,False,discrete,filterbank,False,False,False
+False,False,2026-04-06,True,False,,1585.1,/home/btadeusz/code/plaud_autoresearch/outputs/ddsp_with_prior_discrete_stride0p05_mem_44100_decodeonly.ts,False,discrete,filterbank,False,False,False
+False,False,2026-04-04,True,False,,78.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_1layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,90.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_3layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.5,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds16_0layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.6,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds16_1layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.0,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_0layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.5,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_0layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,77.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_1layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.6,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,77.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_stride8_1layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-05,True,False,,79.2,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds2_stride8_q64_multistep_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.0,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds32_0layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.2,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_0layer_emb8_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.0,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_0layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.2,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_0layer_q4_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.5,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_0layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.3,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_1layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.6,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_2layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.9,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_3layer_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,76.4,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_3layer_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.6,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_emb8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-04-04,True,False,,75.8,/home/btadeusz/code/plaud_autoresearch/validations/plaud_ds8_q8_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-05-13,True,False,,84.4,/home/btadeusz/code/plaud_autoresearch/validations/plaud_e32_h4_l4_discrete_prior_44100.ts,False,discrete,filterbank,False,False,False
+False,False,2026-05-13,True,False,,112.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_e64_h4_l6_scene8_discrete_prior_44100.ts,False,discrete,filterbank,False,False,False
+False,False,2026-05-13,True,False,,112.1,/home/btadeusz/code/plaud_autoresearch/validations/plaud_e64_h4_l6_scene8_sf0p05_discrete_prior_44100.ts,False,discrete,filterbank,False,False,False
+False,False,2026-04-04,True,False,,85.9,/home/btadeusz/code/plaud_autoresearch/validations/plaud_fullrate_8192len_prior_44100.ts,False,mulaw,filterbank,False,False,False
+False,False,2026-05-10,True,False,,42.4,/home/btadeusz/code/active_divergence_class/models/ts/iclc-guitar-loops.ts,False,none,filterbank,False,False,False
+False,False,2026-05-10,True,False,,43.2,/home/btadeusz/code/active_divergence_class/models/ts/plaud-drums.ts,False,none,filterbank,False,False,False
+False,False,2026-05-10,True,False,,42.4,/home/btadeusz/code/active_divergence_class/models/ts/plaud-melody.ts,False,none,filterbank,False,False,False
+False,False,2026-05-10,True,False,,42.4,/home/btadeusz/code/active_divergence_class/models/ts/tarta-lows-avg.ts,False,none,filterbank,False,False,False
+False,True,2026-10-27,True,True,axes controls default_rgb elevation feature_names features generation orientation resolution styles,34.7,/home/btadeusz/esmuc_plaud_work/pkg/models/plaud.ts,False,flow,sine_bank+sinusoidal+stft_noise,True,True,True
+False,True,2026-11-22,True,True,controls,30.6,/mnt/mariadata/plaud_e4/export/keyboard24_5min.ts,False,flow,sine_bank+sinusoidal+stft_noise,False,False,True
+False,True,2026-11-22,True,True,controls,30.6,/mnt/mariadata/plaud_e4/export/keyboard24_5min_f0.ts,False,flow,sine_bank+sinusoidal+stft_noise,False,False,True

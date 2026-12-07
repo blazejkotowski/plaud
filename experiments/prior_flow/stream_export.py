@@ -22,6 +22,10 @@ a = ap.parse_args()
 torch.set_num_threads(1)
 for buf in (512, 1024, 2048):
   m = torch.jit.load(a.model).eval()
+  if a.model.endswith('.plaud'):                       # a .plaud: the prior and the synth are its two submodules
+    prior, decode = m.prior.forward, m.synth.decode
+  else:
+    prior, decode = m.prior, m.decode
   for kv in a.set:
     k, v = kv.split("="); getattr(m, f"set_{k}")(float(v))
   fr = buf // a.rf
@@ -33,7 +37,7 @@ for buf in (512, 1024, 2048):
     for i in range(n_calls):
       if i == n_calls // 2:
         ctl[0, 4] = 0.9; ctl[0, 5] = 0.1                                          # move the pad to a corner halfway
-      t0 = time.perf_counter(); z = m.prior(ctl); t1 = time.perf_counter(); y = m.decode(z); t2 = time.perf_counter()
+      t0 = time.perf_counter(); z = prior(ctl); t1 = time.perf_counter(); y = decode(z); t2 = time.perf_counter()
       if i > 2:
         tp += t1 - t0; td += t2 - t1; worst = max(worst, t2 - t0)
       outs.append(y[0, 0].numpy())

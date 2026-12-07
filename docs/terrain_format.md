@@ -9,6 +9,11 @@ rhythm is, where it's percussive, where it's bright — with the style embedding
 Produced by `scripts/render_style_terrain.py` (or the `--emit_terrain` hook of `cli/export.py`), and
 implemented in `cli/terrain.py`.
 
+Since 7 Dec 2026 a model's terrain travels inside its `.plaud` file as the extra file `terrain.json` (this schema,
+without the `controls` block, which moved to `model.json`) and `terrain_preview.png`; see
+[PLAUD_MODEL_FORMAT.md](PLAUD_MODEL_FORMAT.md). `tools/plaud_to_legacy.py` writes them back out as the `<name>.json` and
+`<name>_terrain.png` that `max/terrain.js` reads.
+
 ---
 
 ## Files

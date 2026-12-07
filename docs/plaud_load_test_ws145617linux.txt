@@ -1,0 +1,89 @@
+# tools/cpp/plaud_load_test.cpp on ws145617linux (Intel(R) Core(TM) i7-14700), libtorch 2.11.0 (x86-64 Linux, from the torch 2.11.0 wheel), 2026-12-07; the ESMUC demo servers were running on the same machine
+
+$ plaud_load_test ~/code/plaud/experiments/factory_univ/export_v2/harbour/harbour_flow.plaud ~/code/plaud/experiments/factory_univ/export_v2/drone_ambient/drone_ambient_flow.plaud 20 1
+libtorch 2.11.0, intra-op threads 1
+~/code/plaud/experiments/factory_univ/export_v2/harbour/harbour_flow.plaud: id harbour_flow, 4 controls, hop 256, 1 ch, prior flow (11 inputs), terrain.json 908116 bytes, preview 403673 bytes
+load 174 ms
+synth.decode, 2 frames (512 samples) per call, first calls: 181.6 104.0 1.2 1.0 1.0 ms; then 0.933 ms per call = 8.7% of real time
+prior.forward, 32 frames per call, first calls: 289.6 205.8 23.4 23.3 23.1 ms; then 23.14 ms per call = 13.6% of real time
+threads, one module, synth || prior, 20 runs (40 decodes of 2 frames || 96 prior calls of 1 frame, inside one chunk; the two ran at the same time for 85% of the wall time): synth max diff 0, prior max diff 0, non-finite runs 0
+~/code/plaud/experiments/factory_univ/export_v2/drone_ambient/drone_ambient_flow.plaud: id drone_ambient_flow, 4 controls, hop 256, 2 ch, prior flow (11 inputs), terrain.json 888950 bytes, preview 385887 bytes
+pairing: synth harbour_flow + prior drone_ambient_flow: compatible
+  24 x 32 frames: output [1, 1, 196608], rms 0.0385, finite 1
+OK
+
+$ plaud_load_test ~/code/plaud/experiments/factory_univ/export_v2/drone_ambient/drone_ambient_flow.plaud 20 4
+libtorch 2.11.0, intra-op threads 4
+~/code/plaud/experiments/factory_univ/export_v2/drone_ambient/drone_ambient_flow.plaud: id drone_ambient_flow, 4 controls, hop 256, 2 ch, prior flow (11 inputs), terrain.json 888950 bytes, preview 385887 bytes
+load 183 ms
+synth.decode, 2 frames (512 samples) per call, first calls: 183.5 108.1 1.0 0.9 0.9 ms; then 0.786 ms per call = 7.4% of real time
+prior.forward, 32 frames per call, first calls: 248.5 197.8 15.7 15.7 15.7 ms; then 15.60 ms per call = 9.1% of real time
+threads, one module, synth || prior, 20 runs (40 decodes of 2 frames || 96 prior calls of 1 frame, inside one chunk; the two ran at the same time for 82% of the wall time): synth max diff 0, prior max diff 0, non-finite runs 0
+OK
+
+$ plaud_load_test ~/code/plaud/models/factory2/percussion.plaud ~/code/plaud/models/factory3/harbour.plaud 5 1
+libtorch 2.11.0, intra-op threads 1
+~/code/plaud/models/factory2/percussion.plaud: id percussion, 4 controls, hop 128, 1 ch, prior discrete (10 inputs), terrain.json 906839 bytes, preview 425620 bytes
+load 243 ms
+synth.decode, 4 frames (512 samples) per call, first calls: 62.0 42.9 0.6 0.4 0.4 ms; then 0.397 ms per call = 3.7% of real time
+prior.forward, 32 frames per call, first calls: 129.5 118.5 3.3 0.1 3.1 ms; then 1.65 ms per call = 1.9% of real time
+threads, one module, synth || prior, 5 runs (40 decodes of 4 frames || 96 prior calls of 1 frame, inside one chunk; the two ran at the same time for 97% of the wall time): synth max diff 0, prior max diff 0, non-finite runs 0 (prior draws on every call: differences expected, not a test)
+~/code/plaud/models/factory3/harbour.plaud: id harbour, 4 controls, hop 128, 1 ch, prior discrete (10 inputs), terrain.json 907015 bytes, preview 378961 bytes
+pairing: synth percussion + prior harbour: compatible
+  24 x 32 frames: output [1, 1, 98304], rms 0.0450, finite 1
+OK
+
+$ plaud_load_test ~/code/plaud/experiments/factory_univ/export_v2/harbour/harbour_flow.plaud ~/code/plaud/models/factory2/percussion.plaud 1 1
+libtorch 2.11.0, intra-op threads 1
+~/code/plaud/experiments/factory_univ/export_v2/harbour/harbour_flow.plaud: id harbour_flow, 4 controls, hop 256, 1 ch, prior flow (11 inputs), terrain.json 908116 bytes, preview 403673 bytes
+load 176 ms
+synth.decode, 2 frames (512 samples) per call, first calls: 177.1 99.5 1.4 1.0 0.9 ms; then 0.932 ms per call = 8.7% of real time
+prior.forward, 32 frames per call, first calls: 285.7 205.2 23.1 23.1 22.9 ms; then 22.77 ms per call = 13.3% of real time
+threads, one module, synth || prior, 1 runs (40 decodes of 2 frames || 96 prior calls of 1 frame, inside one chunk; the two ran at the same time for 81% of the wall time): synth max diff 0, prior max diff 0, non-finite runs 0
+~/code/plaud/models/factory2/percussion.plaud: id percussion, 4 controls, hop 128, 1 ch, prior discrete (10 inputs), terrain.json 906839 bytes, preview 425620 bytes
+pairing: synth harbour_flow + prior percussion: refused (control count or rate differs)
+OK
+
+$ plaud_load_test ~/code/plaud/experiments/factory_univ/export_v2/jukebox_jazz/jukebox_jazz_flow.plaud 1 1 --unsafe
+libtorch 2.11.0, intra-op threads 1
+~/code/plaud/experiments/factory_univ/export_v2/jukebox_jazz/jukebox_jazz_flow.plaud: id jukebox_jazz_flow, 4 controls, hop 256, 2 ch, prior flow (11 inputs), terrain.json 909263 bytes, preview 953499 bytes
+load 179 ms
+synth.decode, 2 frames (512 samples) per call, first calls: 180.1 101.6 1.6 1.3 1.3 ms; then 1.209 ms per call = 11.3% of real time
+prior.forward, 32 frames per call, first calls: 294.5 207.5 23.7 23.9 23.6 ms; then 23.52 ms per call = 13.8% of real time
+threads, one module, synth || prior, 1 runs (40 decodes of 2 frames || 96 prior calls of 1 frame, inside one chunk; the two ran at the same time for 83% of the wall time): synth max diff 0, prior max diff 0, non-finite runs 0
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  The following operation failed in the TorchScript interpreter.
+Traceback of TorchScript, serialized code (most recent call last):
+  File "code/__torch__/ddsp/ddsp.py", line 207, in decode
+    _27 = torch.__contains__(["StftSynth", "SineBankSynth"], name)
+    if _27:
+      _28 = (_0).forward(synth_params, limit_components, waveshaping_factor, limit_mode, spectral_roll, spectral_stretch, spectral_warp, harmonise_amount, harmonise_notes, harmonise_focus, partial_merge, harmonise_cents, bend_range_lo, bend_range_hi, )
+             ~~~~~~~~~~~ <--- HERE
+      _29 = torch.append(_24, _28)
+    else:
+  File "code/__torch__/ddsp/synths/sine_bank_synth.py", line 96, in forward
+      _3 = False
+    if _3:
+      _4 = torch.eq(ra0, ra)
+           ~~~~~~~~ <--- HERE
+    else:
+      _4 = False
+
+Traceback of TorchScript, original code (most recent call last):
+  File "~/code/plaud/ddsp/ddsp.py", line 1038, in decode
+  
+      if name in ("StftSynth", "SineBankSynth"):
+        audio.append(synth(synth_params, limit_components=limit_components, waveshaping_factor=waveshaping_factor,
+                     ~~~~~ <--- HERE
+                           limit_mode=limit_mode, spectral_roll=spectral_roll,
+                           spectral_stretch=spectral_stretch, spectral_warp=spectral_warp,
+  File "~/code/plaud/ddsp/synths/sine_bank_synth.py", line 243, in forward
+      self._rng_prev = [ra, rb]
+    # the range's mask is trivial (all ones, still): Shape and harmonise as without a range, bit for bit
+    whole = ra == 0 and rb == K and ra0 == ra and rb0 == rb
+                                    ~~~~~~~~~ <--- HERE
+    m = torch.ones(0, 0)
+    if not whole:
+RuntimeError: 0 INTERNAL ASSERT FAILED at "/pytorch/aten/src/ATen/core/ivalue.h":663, please report a bug to PyTorch. expected int
+
+(the last run aborted: two threads on one synth corrupt its state; here an internal assert on the bend-range state, earlier runs a heap corruption)

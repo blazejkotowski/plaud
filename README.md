@@ -149,10 +149,18 @@ better at a small accuracy cost), `training.bend_aug_p` is the bend-preservation
 in **[docs/PostNet_Architecture.md](docs/PostNet_Architecture.md)**. (A research playground with
 alternative architectures also lives in `experiments/postnet/`, but the CLI above is the canonical path.)
 
-### 3) Export for `nn~`
+### 3) Export: one `.plaud` file
+
+Every model is exported as **one file**, `models/<name>.plaud`: the synth, its prior, the terrain, the control
+ranges and everything a player needs, as specified in **[docs/PLAUD_MODEL_FORMAT.md](docs/PLAUD_MODEL_FORMAT.md)**
+(container rules shared with PLANC: [docs/MODEL_CONTAINER.md](docs/MODEL_CONTAINER.md)). The exporter loads the
+written file back, checks it against the scripted model and writes nothing if a check fails. The loose nn~ export
+(`.ts` + `.json` + `_terrain.png`) is retired: for nn~ / Max, unpack a `.plaud` with
+`python tools/plaud_to_legacy.py models/<name>.plaud`. Validate any file with `python tools/check_plaud.py FILE.plaud`;
+convert an old export with `python tools/ts_to_plaud.py OLD.ts`.
 
 ```zsh
-# TorchScript (recommended). --config derives model/prior/compressor dirs + output path from <name>.
+# --config derives model/prior/compressor dirs + output path (models/<name>.plaud) from <name>.
 python -m cli.export --config <name>
 
 # Choose the checkpoint and target rate:
@@ -165,7 +173,7 @@ python -m cli.export --config <name> --no_postnet
 
 `--config <name>` resolves everything from the config: the synth dir, the prior dir, the compressor
 checkpoint, the prior kind (from `prior.discrete.enabled`), and the output path
-(`models/<name>.ts`). For a discrete prior the exporter also **auto-builds the style XY-pad map** from
+(`models/<name>.plaud`). For a discrete prior the exporter also **auto-builds the style XY-pad map** from
 the per-track style centroids. Flags: `--type {best,last}`, `--target_fs`, `--streaming`, `--postnet`
 (explicit post-net checkpoint; otherwise auto-resolved from `training/postnet/<name>/`), `--no_postnet`
 (skip the post-net), `--prior_checkpoint`, `--compressor_checkpoint`. (The lower-level
@@ -253,8 +261,8 @@ python -m scripts.preview_terrain --json terrain_previews/<name>.json --smooth 1
 python -m scripts.recompute_terrain --cache terrain_previews/<name>_audio.npy
 ```
 
-`cli/export.py` also emits a matching terrain right after a `.ts` export (`--emit_terrain`, on by
-default; `--no_emit_terrain` to skip). A `jsui` renderer for Max/PureData ships at `max/terrain.js`
+`cli/export.py` also renders a matching terrain into the `.plaud` it writes (`--emit_terrain`, on by
+default; `--no_emit_terrain` to skip); `tools/plaud_to_legacy.py` writes it out as `<name>.json` + `_terrain.png`. A `jsui` renderer for Max/PureData ships at `max/terrain.js`
 (resizable; `umenu` to pick the feature/RGB view; a `cfg 0..20` message controls display contrast). See
 **[docs/terrain_format.md](docs/terrain_format.md)** for the JSON schema, the pad coordinate convention,
 the Max patch wiring, and the `--from_ts` requirement.

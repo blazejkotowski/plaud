@@ -1415,7 +1415,13 @@ if __name__ == '__main__':
                            'paths, prior_kind, target_fs and output_path from experiment.name/training_dir.')
   parser.add_argument('--model_directory', type=str, default=None, help='DDSP synth training dir (derived from --config if omitted)')
   parser.add_argument('--prior_directory', type=str, default=None, help='Prior training dir (derived from --config if omitted)')
-  parser.add_argument('--output_path', type=str, default=None, help='Output .ts path (derived from --config if omitted)')
+  parser.add_argument('--output_path', type=str, default=None,
+                      help='Output .plaud path (default models/<experiment.name>.plaud from --config). The model, its '
+                           'metadata and terrain go into this one file (docs/PLAUD_MODEL_FORMAT.md). For nn~ / Max, '
+                           'unpack it with tools/plaud_to_legacy.py.')
+  parser.add_argument('--model_id', type=str, default=None, help='model id (default: the output file stem)')
+  parser.add_argument('--model_name', type=str, default=None, help='display name (default: the id)')
+  parser.add_argument('--description', type=str, default=None, help='one line for model.json')
   parser.add_argument('--streaming', type=bool, default=True, help='Whether to use streaming mode')
   parser.add_argument('--type', default='best', help='Type of model to export', choices=['best', 'last'])
   parser.add_argument('--target_fs', type=float, default=None, help='Target sampling rate (defaults to the model fs from --config)')
@@ -1480,7 +1486,7 @@ if __name__ == '__main__':
     if config.target_fs is None:
       config.target_fs = float((_cfg.get('audio', {}) or {}).get('fs', 44100))
     if config.output_path is None:
-      config.output_path = os.path.join('models', f'{name}.ts')
+      config.output_path = os.path.join('models', f'{name}.plaud')
     # Auto-resolve a trained post-net from training/postnet/<name>/ (best -> last) unless overridden.
     if config.postnet is None and not config.no_postnet:
       _pn_dir = os.path.join(tdir, 'postnet', name)
@@ -1512,8 +1518,11 @@ if __name__ == '__main__':
   print(f"exporting model from checkpoint: {checkpoint_path}")
 
   format = config.output_path.split('.')[-1]
-  if format not in ['ts', 'onnx']:
-    raise ValueError(f'Invalid format: {format}, supported formats are: ts, onnx')
+  if format == 'ts':
+    parser.error('the loose nn~ export (.ts + .json + _terrain.png) is retired: export a .plaud and, for nn~ / Max, '
+                 'unpack it with tools/plaud_to_legacy.py')
+  if format not in ['plaud', 'onnx']:
+    raise ValueError(f'Invalid format: {format}, supported formats are: plaud, onnx')
 
   prior = None
   prior_discrete = None
@@ -1616,7 +1625,7 @@ if __name__ == '__main__':
       scripted,
       torch.zeros(1, ddsp.n_channels, 2**14),
     ).save(config.output_path)
-  elif format == 'ts':
+  elif format == 'plaud':
     # ugly workaround for the torchscript
     ddsp._trainer = L.Trainer()
     ddsp._recons_loss = None
@@ -1669,17 +1678,20 @@ if __name__ == '__main__':
       prior.reset_state()
       print("discrete prior wrapper state after reset:",
             int(prior._current_len.item()), int(prior._emit_idx.item()))
-    scripted.export_to_ts(config.output_path)
+    scripted.eval()
+    core = torch.jit.script(scripted)                         # what nn~'s export_to_ts saved as the .ts
+    print("scripted; packing", config.output_path)
 
-    print("Model exported to: ", config.output_path)
-
-    # Optional pad-terrain artifact (JSON for Max + PNG preview). Opt-in (default on), discrete + --config
-    # only. Reloads offline (streaming=False) so the .ts above is unaffected; the seeded style map matches
-    # the shipped model.
-    if getattr(config, 'emit_terrain', True) and config.prior_kind == 'discrete' and config.config is not None:
+    # Everything the file carries is made first, in a scratch directory: the pad terrain (JSON + PNG preview; discrete
+    # + --config, or flow), then packed with the model and verified (ddsp/plaud_format.py).
+    import tempfile, json as _json
+    from ddsp import plaud_format as pf
+    scratch = tempfile.mkdtemp(prefix='plaud_export_')
+    base = os.path.join(scratch, 'terrain')
+    if getattr(config, 'emit_terrain', True) and config.prior_kind == 'discrete' and config.config is not None \
+       and not config.no_prior and not config.flow_prior:
       try:
         from cli.terrain import render_terrain
-        base = os.path.splitext(config.output_path)[0]
         t_device = 'cuda' if torch.cuda.is_available() else 'cpu'
         w_t, comp_t, pdisc_t, ddsp_t, fdim_t, lsize_t = load_discrete_wrapper(config, _cfg, device=t_device)
         render_terrain(pdisc_t, comp_t, ddsp_t, w_t, fdim_t, lsize_t,
@@ -1688,20 +1700,54 @@ if __name__ == '__main__':
                        json_path=base + '.json', png_path=base + '_terrain.png', device=t_device)
       except Exception as e:
         print(f"terrain render skipped: {e}")
-
     if getattr(config, 'emit_terrain', True) and config.flow_prior:
       try:
         from cli.terrain import render_flow_terrain
-        base = os.path.splitext(config.output_path)[0]
         render_flow_terrain(config.flow_prior, steps=config.flow_steps, json_path=base + '.json',
                             png_path=base + '_terrain.png', device='cuda' if torch.cuda.is_available() else 'cpu')
       except Exception as e:
         print(f"flow terrain render skipped: {e}")
+    terrain = _json.load(open(base + '.json')) if os.path.exists(base + '.json') else None
+    png = open(base + '_terrain.png', 'rb').read() if terrain is not None and os.path.exists(base + '_terrain.png') else None
+    sidecar = dict(terrain or {})
+    if control_stats is not None:
+      sidecar['controls'] = control_stats
 
-    # Feature statistics for analysing new audio (written after the terrain, which rewrites the JSON).
-    if getattr(config, 'control_stats', True) and config.config is not None:
-      try:
-        from cli.control_stats import write_control_stats
-        write_control_stats(cfg_path, os.path.splitext(config.output_path)[0] + '.json', stats=control_stats)
-      except Exception as e:
-        print(f"control stats skipped: {e}")
+    ranges, source = None, None
+    if config.flow_prior:
+      ranges = pf.flow_training_ranges(config.flow_prior)
+      source = 'flow prior training controls (its control cache)' if ranges is not None else None
+    if ranges is None and prior is not None:
+      ref_ts = os.path.join(scratch, 'ranges.ts'); core.save(ref_ts)
+      ranges = pf.prior_output_ranges(torch.jit.load(ref_ts, map_location='cpu'))
+      source = "the prior's own output: 2 min over a 4 x 4 pad grid, other inputs at their defaults"
+
+    def _ck(path):
+      return {'path': os.path.abspath(path), 'sha256': pf._sha256(path)} if path and os.path.isfile(path) else None
+    prov = {'exporter': 'cli/export.py (ddsp/plaud_format.py)',
+            'config': {'path': os.path.abspath(cfg_path), 'sha256': pf._sha256(cfg_path),
+                       'experiment': name} if config.config is not None else None,
+            'corpus': (_cfg.get('data', {}) or {}).get('dataset_path') if config.config is not None else None,
+            'synth_checkpoint': _ck(checkpoint_path),
+            'prior_checkpoint': _ck(prior_checkpoint_path) if config.prior_directory is not None else None,
+            'compressor_checkpoint': _ck(config.compressor_checkpoint) if prior_discrete is not None else None,
+            'flow_checkpoint': _ck(config.flow_prior),
+            'postnet_checkpoint': _ck(getattr(config, 'postnet', None)),
+            'export_args': {k: v for k, v in vars(config).items() if isinstance(v, (int, float, str, bool, type(None)))}}
+    for k in ('synth_checkpoint', 'flow_checkpoint'):
+      if prov[k] is not None:
+        try:
+          _c = torch.load(prov[k]['path'], map_location='cpu', weights_only=False)
+          for kk in ('epoch', 'global_step', 'step'):
+            if isinstance(_c.get(kk), int): prov[k][kk] = _c[kk]
+        except Exception:
+          pass
+    model_id = config.model_id or os.path.splitext(os.path.basename(config.output_path))[0]
+    meta = pf.describe(core, model_id=model_id, name=config.model_name or model_id.replace('_', ' '),
+                       description=config.description, sidecar=sidecar, terrain=terrain, has_preview=png is not None,
+                       ranges=ranges, ranges_source=source, provenance=prov)
+    res = pf.write_plaud(core, config.output_path, meta, terrain=terrain, preview_png=png)
+    import shutil
+    shutil.rmtree(scratch, ignore_errors=True)
+    print(f"Model exported to: {config.output_path} ({res['bytes'] / 1e6:.1f} MB; checked against the scripted model: "
+          + ', '.join(f'{k} {v:g}' for k, v in res.items() if k.endswith('max_diff')) + ')')

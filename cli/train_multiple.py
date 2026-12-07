@@ -2,7 +2,7 @@
 
 For every config in the given directory this runs the full pipeline in order:
 
-    synth  ->  compressor + prior  ->  post-net  ->  export (.ts)
+    synth  ->  compressor + prior  ->  post-net  ->  export (.plaud)
 
 Each stage is OPTIONAL and driven by the config itself:
   * synth   : cli.train          — always runs (the base model) unless disabled/skipped
@@ -11,7 +11,7 @@ Each stage is OPTIONAL and driven by the config itself:
                                     is part of the prior stage, gated by `compressor.force_restart`
                                     + whether a checkpoint already exists)
   * postnet : cli.train_postnet   — runs when `postnet.enabled` is true
-  * export  : cli.export          — writes models/<configs-folder>/<experiment.name>.ts (runs by
+  * export  : cli.export          — writes models/<configs-folder>/<experiment.name>.plaud (runs by
                                     default; disable per config with `train.export: false`, globally
                                     by omitting it from --stages, pass export flags via --export-args)
 
@@ -94,10 +94,10 @@ def _discover_configs(configs_dir: str, only: Optional[List[str]], exclude: List
   return names
 
 
-def _export_ts_path(cfg: Dict[str, Any], stem: str, models_subdir: str) -> str:
-  """Where this config's exported .ts goes: <models_subdir>/<experiment.name>.ts."""
+def _export_path(cfg: Dict[str, Any], stem: str, models_subdir: str) -> str:
+  """Where this config's exported model goes: <models_subdir>/<experiment.name>.plaud."""
   name = _get(cfg, "experiment", "name", default=stem)
-  return os.path.join(models_subdir, f"{name}.ts")
+  return os.path.join(models_subdir, f"{name}.plaud")
 
 
 def _find_ckpt(directory: str, typ: str = "last") -> Optional[str]:
@@ -132,7 +132,7 @@ def _stage_checkpoint_exists(stage: str, cfg: Dict[str, Any], models_subdir: str
     d = os.path.join(training_dir, "postnet", name)
     return bool(_find_ckpt(d, "best") or _find_ckpt(d, "last"))
   if stage == "export":
-    return os.path.isfile(os.path.join(models_subdir, f"{name}.ts"))
+    return os.path.isfile(os.path.join(models_subdir, f"{name}.plaud"))
   return False
 
 
@@ -149,7 +149,7 @@ def _stage_enabled_in_config(stage: str, cfg: Dict[str, Any]) -> bool:
   if stage == "postnet":
     return bool(_get(cfg, "postnet", "enabled", default=False))
   if stage == "export":
-    return True  # produce the deployable .ts by default; disable via `train.export: false` or --stages
+    return True  # produce the deployable .plaud by default; disable via `train.export: false` or --stages
   return False
 
 
@@ -182,12 +182,12 @@ def _stage_cmd(stage: str, stem: str, config_path: str, configs_dir_abs: str, ex
 
   Training stages are Hydra apps (`--config-dir <dir> -cn <stem>` + `extra` overrides). Export is a
   plain argparse CLI that takes the config FILE path; we point its output at
-  <models_subdir>/<name>.ts (unless the user set --output_path themselves via --export-args).
+  <models_subdir>/<name>.plaud (unless the user set --output_path themselves via --export-args).
   """
   if stage == "export":
     args = list(export_args)
     if not _has_arg(args, "--output_path"):
-      args += ["--output_path", _export_ts_path(cfg, stem, models_subdir)]
+      args += ["--output_path", _export_path(cfg, stem, models_subdir)]
     return [sys.executable, "-m", STAGE_MODULE[stage], "--config", config_path] + args
   return [sys.executable, "-m", STAGE_MODULE[stage],
           "--config-dir", configs_dir_abs, "-cn", stem] + extra
@@ -320,12 +320,12 @@ def _write_report(report_path: str, ts: str, configs_dir_abs: str, extra: List[s
       else:
         status = status_map.get((stem, stage), "(not requested)")
       if stage == "export":
-        ts_path = _export_ts_path(cfg, stem, models_subdir)
+        ts_path = _export_path(cfg, stem, models_subdir)
         if os.path.isfile(ts_path):
           mb = os.path.getsize(ts_path) / 1e6
           detail = f"{ts_path} ({mb:.0f} MB)"
         else:
-          detail = "no .ts found"
+          detail = "no .plaud found"
       else:
         detail = _fmt_metrics(_read_best_scalars(_metric_dir(stage, cfg), _METRIC_SPECS[stage]))
       lines.append(f"  {stage:11s} {status:26s} {detail}")
@@ -396,7 +396,7 @@ def main() -> int:
   ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
   log_dir = args.log_dir or os.path.join("train_multiple_logs", ts)
 
-  # Exports land in models/<configs-folder-basename>/<name>.ts, grouping a config set's outputs.
+  # Exports land in models/<configs-folder-basename>/<name>.plaud, grouping a config set's outputs.
   models_subdir = os.path.join("models", os.path.basename(configs_dir_abs.rstrip(os.sep)))
 
   env = dict(os.environ)
@@ -408,7 +408,7 @@ def main() -> int:
   print(f"stages={requested_stages}  skip_existing={args.skip_existing}  "
         f"stop_on_error={args.stop_on_error}")
   if "export" in requested_stages:
-    print(f"exports -> {models_subdir}/<name>.ts")
+    print(f"exports -> {models_subdir}/<name>.plaud")
   if extra:
     print(f"extra overrides (training stages): {' '.join(extra)}")
   print(f"logs -> {log_dir}\n")
